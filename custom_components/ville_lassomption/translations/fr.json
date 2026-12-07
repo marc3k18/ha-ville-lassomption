@@ -216,6 +216,81 @@
             "name": "Page"
           }
         }
+      },
+      "arrosage_permis_maintenant": {
+        "name": "Permis maintenant",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Pourquoi"
+          },
+          "interdiction": {
+            "name": "Interdiction temporaire"
+          },
+          "debut": {
+            "name": "Début"
+          },
+          "fin": {
+            "name": "Fin"
+          },
+          "numero_civique": {
+            "name": "Numéro civique"
+          },
+          "systeme": {
+            "name": "Système d'arrosage"
+          },
+          "heures": {
+            "name": "Heures permises"
+          },
+          "page": {
+            "name": "Page de la Ville"
+          }
+        }
+      },
+      "arrosage_permis_aujourd_hui": {
+        "name": "Permis aujourd'hui",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Pourquoi"
+          },
+          "interdiction": {
+            "name": "Interdiction temporaire"
+          },
+          "debut": {
+            "name": "Début"
+          },
+          "fin": {
+            "name": "Fin"
+          },
+          "numero_civique": {
+            "name": "Numéro civique"
+          },
+          "systeme": {
+            "name": "Système d'arrosage"
+          },
+          "heures": {
+            "name": "Heures permises"
+          },
+          "page": {
+            "name": "Page de la Ville"
+          }
+        }
+      },
+      "ecoparc_ouvert": {
+        "name": "Ouvert",
+        "state_attributes": {
+          "aujourd_hui": {
+            "name": "Aujourd'hui"
+          },
+          "debut": {
+            "name": "Début"
+          },
+          "fin": {
+            "name": "Fin"
+          },
+          "page": {
+            "name": "Page de la MRC"
+          }
+        }
       }
     },
     "sensor": {
@@ -656,7 +731,7 @@
             "name": "Alertes Info-Travaux"
           },
           "conseil_activites": {
-            "name": "Conseil et activités"
+            "name": "Calendriers de la Ville"
           },
           "nouvelles": {
             "name": "Dernière nouvelle"
@@ -672,6 +747,18 @@
           },
           "plage": {
             "name": "Plage du parc Léo-Jacques"
+          },
+          "bibliotheque": {
+            "name": "Bibliothèque"
+          },
+          "arrosage": {
+            "name": "Arrosage des pelouses"
+          },
+          "ecoparc": {
+            "name": "Écoparc"
+          },
+          "compteur_eau": {
+            "name": "Lecture du compteur d'eau"
           }
         }
       },
@@ -696,6 +783,131 @@
           },
           "duree_ms": {
             "name": "Durée (ms)"
+          }
+        }
+      },
+      "derniere_lecture_categories": {
+        "name": "Dernière lecture (calendriers par catégorie)"
+      },
+      "resultat_lecture_categories": {
+        "name": "Résultat de la dernière lecture (calendriers par catégorie)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "derniere_lecture_ecoparc": {
+        "name": "Dernière lecture (écoparc)"
+      },
+      "resultat_lecture_ecoparc": {
+        "name": "Résultat de la dernière lecture (écoparc)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "prochaine_periode_arrosage": {
+        "name": "Prochaine période",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Pourquoi"
+          },
+          "interdiction": {
+            "name": "Interdiction temporaire"
+          },
+          "debut": {
+            "name": "Début"
+          },
+          "fin": {
+            "name": "Fin"
+          },
+          "numero_civique": {
+            "name": "Numéro civique"
+          },
+          "systeme": {
+            "name": "Système d'arrosage"
+          },
+          "heures": {
+            "name": "Heures permises"
+          },
+          "page": {
+            "name": "Page de la Ville"
+          }
+        }
+      },
+      "ecoparc_prochaine_ouverture": {
+        "name": "Prochaine ouverture",
+        "state_attributes": {
+          "aujourd_hui": {
+            "name": "Aujourd'hui"
+          },
+          "debut": {
+            "name": "Début"
+          },
+          "fin": {
+            "name": "Fin"
+          },
+          "page": {
+            "name": "Page de la MRC"
+          }
+        }
+      },
+      "resume_du_jour": {
+        "name": "Résumé du jour",
+        "state_attributes": {
+          "texte": {
+            "name": "Texte"
+          },
+          "lignes": {
+            "name": "Lignes"
+          }
+        }
+      },
+      "compteur_eau_prochaine_etape": {
+        "name": "Jours avant la prochaine étape",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Étape"
+          },
+          "formulaire": {
+            "name": "Formulaire de lecture"
+          },
+          "page": {
+            "name": "Page de la Ville"
           }
         }
       }
@@ -732,6 +944,42 @@
       },
       "calendrier_licence_chien": {
         "name": "Licence pour chien"
+      },
+      "calendrier_sport_loisirs": {
+        "name": "Sport et loisirs"
+      },
+      "calendrier_culturel": {
+        "name": "Culturel"
+      },
+      "calendrier_cour_municipale": {
+        "name": "Cour municipale"
+      },
+      "calendrier_autres": {
+        "name": "Autres événements"
+      },
+      "calendrier_biblio_ados": {
+        "name": "Activités pour adolescents"
+      },
+      "calendrier_biblio_adultes": {
+        "name": "Activités pour adultes"
+      },
+      "calendrier_biblio_jeunes": {
+        "name": "Activités pour jeunes"
+      },
+      "calendrier_biblio_bibliotheque": {
+        "name": "Bibliothèque"
+      },
+      "calendrier_biblio_expositions": {
+        "name": "Expositions"
+      },
+      "calendrier_arrosage": {
+        "name": "Arrosage des pelouses"
+      },
+      "calendrier_ecoparc": {
+        "name": "Écoparc"
+      },
+      "calendrier_compteur_eau": {
+        "name": "Compteur d'eau"
       }
     },
     "event": {
@@ -798,27 +1046,39 @@
           "stationnement": "Stationnement de nuit",
           "collectes": "Collectes (déchets, recyclage, organiques, encombrants, gazon et feuilles)",
           "alertes": "Alertes Info-Travaux (eau et travaux)",
-          "conseil_activites": "Séances du conseil et activités de la Ville",
+          "conseil_activites": "Calendriers de la Ville (conseil, activités et catégories)",
           "nouvelles": "Dernière nouvelle",
           "patinoires": "Patinoires extérieures",
           "taxes": "Taxes municipales",
           "licence_chien": "Rappels de la licence pour chien",
           "plage": "Plage du parc Léo-Jacques",
           "secteur": "Secteur de collecte",
-          "rayon": "Rayon des alertes autour de la maison"
+          "rayon": "Rayon des alertes autour de la maison",
+          "bibliotheque": "Calendriers de la bibliothèque",
+          "arrosage": "Arrosage des pelouses",
+          "ecoparc": "Heures de l'écoparc de la MRC",
+          "numero_civique": "Numéro civique de la maison",
+          "systeme_arrosage": "Système d'arrosage",
+          "compteur_eau": "Rappels de la lecture du compteur d'eau"
         },
         "data_description": {
           "stationnement": "État du stationnement de nuit dans la rue et avis de la page d'accueil, lus aux 15 minutes.",
           "collectes": "Un calendrier par type de collecte, le nombre de jours avant la prochaine, et « aujourd'hui » et « demain ».",
           "alertes": "Coupures d'eau, avis d'ébullition et rues fermées de la carte Info-Travaux, lus aux 15 minutes.",
-          "conseil_activites": "Deux calendriers tirés du calendrier de la Ville.",
+          "conseil_activites": "Séances du conseil, activités de la Ville, et un calendrier par catégorie (sport et loisirs, culturel, cour municipale, autres). Les catégories sont lues aux 12 heures, pour le mois en cours et les deux suivants.",
           "nouvelles": "La plus récente nouvelle de la Ville, lue chaque heure.",
           "patinoires": "Un capteur par patinoire extérieure (ouverte ou fermée).",
           "taxes": "Un calendrier des versements et de l'envoi des comptes, et le nombre de jours avant le prochain versement.",
           "licence_chien": "Un calendrier : renouvellement le 1er janvier, dernier jour au prix normal avant le 1er mars. Règle fixe de la Ville, rien n'est lu.",
           "plage": "État de la plage, qualité de l'eau et baignade surveillée, écrits par la Ville l'été. Hors saison, rien n'est publié et les capteurs restent vides.",
           "secteur": "Utile aux collectes seulement. Les déchets et les encombrants sont ramassés par secteur. Il est trouvé à partir de l'adresse de la maison quand c'est possible.",
-          "rayon": "Utile aux alertes seulement. Une alerte (coupure d'eau, avis d'ébullition, rue fermée) plus proche que ceci, en mètres, allume « Alerte près de chez moi »."
+          "rayon": "Utile aux alertes seulement. Une alerte (coupure d'eau, avis d'ébullition, rue fermée) plus proche que ceci, en mètres, allume « Alerte près de chez moi ».",
+          "bibliotheque": "Un calendrier par catégorie de la bibliothèque (adolescents, adultes, jeunes, bibliothèque, expositions), lu aux 12 heures.",
+          "arrosage": "Arrosage permis maintenant et aujourd'hui, prochaine période et calendrier, selon la règle de la Ville (1er mai au 15 septembre, jours pairs ou impairs). Une interdiction temporaire annoncée dans l'avis de la page d'accueil ou la dernière nouvelle est prise en compte.",
+          "ecoparc": "Écoparc ouvert, prochaine ouverture et calendrier des heures, lus une fois par jour sur le site de la MRC.",
+          "numero_civique": "Utile à l'arrosage seulement : un numéro pair arrose les jours pairs, un numéro impair les jours impairs.",
+          "systeme_arrosage": "Utile à l'arrosage seulement. Boyau ou tourniquet : 6 h à 8 h et 19 h à 22 h. Gicleurs automatiques : 6 h à 8 h et 22 h à minuit.",
+          "compteur_eau": "Un calendrier et un capteur : demande de lecture annuelle vers le 15 juillet, à retourner dans les 30 jours. Règle de la Ville, rien n'est lu."
         }
       }
     }
@@ -828,6 +1088,18 @@
       "options": {
         "est": "Est",
         "ouest": "Ouest"
+      }
+    },
+    "numero_civique": {
+      "options": {
+        "pair": "Pair",
+        "impair": "Impair"
+      }
+    },
+    "systeme_arrosage": {
+      "options": {
+        "boyau": "Boyau ou tourniquet",
+        "gicleurs": "Gicleurs automatiques"
       }
     }
   },
@@ -854,7 +1126,7 @@
       "name": "Alertes Info-Travaux"
     },
     "conseil_activites": {
-      "name": "Conseil et activités"
+      "name": "Calendriers de la Ville"
     },
     "nouvelles": {
       "name": "Nouvelles de la Ville"
@@ -870,6 +1142,18 @@
     },
     "plage": {
       "name": "Plage du parc Léo-Jacques"
+    },
+    "bibliotheque": {
+      "name": "Bibliothèque"
+    },
+    "arrosage": {
+      "name": "Arrosage des pelouses"
+    },
+    "ecoparc": {
+      "name": "Écoparc"
+    },
+    "compteur_eau": {
+      "name": "Compteur d'eau"
     }
   }
 }

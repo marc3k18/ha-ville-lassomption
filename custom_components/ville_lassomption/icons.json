@@ -60,6 +60,24 @@
         "state": {
           "off": "mdi:swim"
         }
+      },
+      "arrosage_permis_maintenant": {
+        "default": "mdi:sprinkler-variant",
+        "state": {
+          "off": "mdi:water-off"
+        }
+      },
+      "arrosage_permis_aujourd_hui": {
+        "default": "mdi:sprinkler-variant",
+        "state": {
+          "off": "mdi:water-off"
+        }
+      },
+      "ecoparc_ouvert": {
+        "default": "mdi:recycle",
+        "state": {
+          "off": "mdi:store-off"
+        }
       }
     },
     "sensor": {
@@ -221,6 +239,44 @@
           "erreur_http": "mdi:alert-circle",
           "reponse_illisible": "mdi:file-question"
         }
+      },
+      "derniere_lecture_categories": {
+        "default": "mdi:clock-check-outline"
+      },
+      "resultat_lecture_categories": {
+        "default": "mdi:information-outline",
+        "state": {
+          "ok": "mdi:check-circle",
+          "aucun_avis": "mdi:check-circle-outline",
+          "injoignable": "mdi:web-off",
+          "erreur_http": "mdi:alert-circle",
+          "reponse_illisible": "mdi:file-question"
+        }
+      },
+      "derniere_lecture_ecoparc": {
+        "default": "mdi:clock-check-outline"
+      },
+      "resultat_lecture_ecoparc": {
+        "default": "mdi:information-outline",
+        "state": {
+          "ok": "mdi:check-circle",
+          "aucun_avis": "mdi:check-circle-outline",
+          "injoignable": "mdi:web-off",
+          "erreur_http": "mdi:alert-circle",
+          "reponse_illisible": "mdi:file-question"
+        }
+      },
+      "prochaine_periode_arrosage": {
+        "default": "mdi:sprinkler-variant"
+      },
+      "ecoparc_prochaine_ouverture": {
+        "default": "mdi:store-clock"
+      },
+      "resume_du_jour": {
+        "default": "mdi:text-box-outline"
+      },
+      "compteur_eau_prochaine_etape": {
+        "default": "mdi:gauge"
       }
     },
     "button": {
@@ -255,6 +311,42 @@
       },
       "calendrier_licence_chien": {
         "default": "mdi:dog"
+      },
+      "calendrier_sport_loisirs": {
+        "default": "mdi:calendar-star"
+      },
+      "calendrier_culturel": {
+        "default": "mdi:calendar-star"
+      },
+      "calendrier_cour_municipale": {
+        "default": "mdi:calendar-star"
+      },
+      "calendrier_autres": {
+        "default": "mdi:calendar-star"
+      },
+      "calendrier_biblio_ados": {
+        "default": "mdi:bookshelf"
+      },
+      "calendrier_biblio_adultes": {
+        "default": "mdi:bookshelf"
+      },
+      "calendrier_biblio_jeunes": {
+        "default": "mdi:bookshelf"
+      },
+      "calendrier_biblio_bibliotheque": {
+        "default": "mdi:bookshelf"
+      },
+      "calendrier_biblio_expositions": {
+        "default": "mdi:bookshelf"
+      },
+      "calendrier_arrosage": {
+        "default": "mdi:sprinkler-variant"
+      },
+      "calendrier_ecoparc": {
+        "default": "mdi:recycle"
+      },
+      "calendrier_compteur_eau": {
+        "default": "mdi:gauge"
       }
     },
     "event": {

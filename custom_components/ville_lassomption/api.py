@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, tzinfo
 import json
 import time
@@ -16,11 +16,13 @@ from .city import (
     Alert,
     Beach,
     CityEvent,
+    EcoparcHours,
     NewsItem,
     Rink,
     parse_alerts,
     parse_beach,
     parse_calendar,
+    parse_ecoparc,
     parse_news,
     parse_rinks,
     parse_taxes,
@@ -33,6 +35,11 @@ from .const import (
     BEACH_DATA_URL,
     CALENDAR_MAX_MONTHS,
     CALENDAR_URL,
+    CATEGORY_MONTHS,
+    CITY_CATEGORIES,
+    ECOPARC_URL,
+    LIBRARY_CALENDAR_URL,
+    LIBRARY_CATEGORIES,
     NEWS_URL,
     POPUP_URL,
     RAW_MAX_LENGTH,
@@ -186,6 +193,45 @@ class VilleLAssomptionClient:
             last = month
         events.sort(key=lambda event: event.day)
         return CalendarData(tuple(events), first, last), timer.reading(RESULT_OK)
+
+    async def async_read_categories(
+        self, today: date, keys: tuple[str, ...]
+    ) -> tuple[dict[str, tuple[CityEvent, ...]], Reading]:
+        """Lit les calendriers par catégorie (Ville et bibliothèque) du mois en cours et des suivants."""
+        timer = _Timer()
+        found: dict[str, tuple[CityEvent, ...]] = {}
+        for key in keys:
+            if key in LIBRARY_CATEGORIES:
+                url, category = LIBRARY_CALENDAR_URL, LIBRARY_CATEGORIES[key]
+            else:
+                url, category = CALENDAR_URL, CITY_CATEGORIES[key]
+            events: list[CityEvent] = []
+            for offset in range(CATEGORY_MONTHS):
+                month = _add_months(today, offset)
+                body = await self._fetch(
+                    timer,
+                    url.format(month=month.month, year=month.year),
+                    params={"categorie[]": str(category)},
+                )
+                try:
+                    events.extend(
+                        replace(event, kind=key, sector=None)
+                        for event in parse_calendar(body, month.year, month.month)
+                    )
+                except ValueError as err:
+                    raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
+            found[key] = tuple(sorted(events, key=lambda event: event.day))
+        return found, timer.reading(RESULT_OK)
+
+    async def async_read_ecoparc(self) -> tuple[EcoparcHours, Reading]:
+        """Lit les heures de l'écoparc sur le site de la MRC."""
+        timer = _Timer()
+        body = await self._fetch(timer, ECOPARC_URL)
+        try:
+            hours = parse_ecoparc(body)
+        except ValueError as err:
+            raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
+        return hours, timer.reading(RESULT_OK)
 
     async def async_read_news(self) -> tuple[NewsItem, Reading]:
         """Lit la dernière nouvelle."""

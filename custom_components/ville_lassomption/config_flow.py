@@ -25,13 +25,19 @@ import voluptuous as vol
 
 from .api import VilleLAssomptionClient, VilleLAssomptionError
 from .const import (
+    CONF_CIVIC_PARITY,
     CONF_RADIUS,
     CONF_SECTOR,
+    CONF_WATERING_SYSTEM,
     DEFAULT_RADIUS,
     DOMAIN,
     GROUP_DEFAULTS,
     NAME,
+    PARITIES,
+    PARITY_EVEN,
     SECTORS,
+    SYSTEM_HOSE,
+    WATERING_SYSTEMS,
 )
 
 SECTOR_SELECTOR = SelectSelector(
@@ -47,6 +53,16 @@ OPTIONS_SCHEMA = vol.Schema(
         vol.Required(CONF_RADIUS, default=DEFAULT_RADIUS): NumberSelector(
             NumberSelectorConfig(
                 min=100, max=5000, step=50, unit_of_measurement="m", mode=NumberSelectorMode.BOX
+            )
+        ),
+        vol.Required(CONF_CIVIC_PARITY, default=PARITY_EVEN): SelectSelector(
+            SelectSelectorConfig(
+                options=PARITIES, translation_key=CONF_CIVIC_PARITY, mode=SelectSelectorMode.LIST
+            )
+        ),
+        vol.Required(CONF_WATERING_SYSTEM, default=SYSTEM_HOSE): SelectSelector(
+            SelectSelectorConfig(
+                options=WATERING_SYSTEMS, translation_key=CONF_WATERING_SYSTEM, mode=SelectSelectorMode.LIST
             )
         ),
     }

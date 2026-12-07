@@ -5,8 +5,8 @@ Ce module n'importe pas Home Assistant, pour pouvoir le tester seul.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta, tzinfo
+from dataclasses import dataclass, field as dc_field
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 import html
 import math
 import re
@@ -176,6 +176,196 @@ def dog_licence_events(year: int, url: str | None) -> list[CityEvent]:
         CityEvent(date(year, 1, 1), "Licence pour chien : renouvellement", url, KIND_DOG_LICENCE),
         CityEvent(last_day, "Licence pour chien : dernier jour au prix normal", url, KIND_DOG_LICENCE),
     ]
+
+
+KIND_WATER_METER = "compteur_eau"
+
+
+def water_meter_events(year: int, url: str | None) -> list[CityEvent]:
+    """Règle de la Ville : demande de lecture vers la mi-juillet, à retourner dans les 30 jours."""
+    request = date(year, 7, 15)
+    return [
+        CityEvent(
+            request, "Compteur d'eau : demande de lecture annuelle (vers cette date)", url, KIND_WATER_METER
+        ),
+        CityEvent(
+            request + timedelta(days=30),
+            "Compteur d'eau : retourner la lecture (30 jours après la demande)",
+            url,
+            KIND_WATER_METER,
+        ),
+    ]
+
+
+# Arrosage des pelouses (règlement 293-2022, page Arrosage des pelouses) : règle fixe.
+
+WATERING_SEASON = ((5, 1), (9, 15))
+# Périodes permises, en heures (24 = minuit), selon le système d'arrosage.
+WATERING_HOURS = {"boyau": ((6, 8), (19, 22)), "gicleurs": ((6, 8), (22, 24))}
+
+
+def in_watering_season(day: date) -> bool:
+    """Du 1er mai au 15 septembre."""
+    start, end = WATERING_SEASON
+    return start <= (day.month, day.day) <= end
+
+
+def watering_day(day: date, parity: str) -> bool:
+    """Jour d'arrosage : en saison, et jour pair pour un numéro civique pair (impair sinon)."""
+    return in_watering_season(day) and (day.day % 2 == 0) == (parity == "pair")
+
+
+def _at(day: date, hour: int, tz: tzinfo) -> datetime:
+    """Heure locale d'un jour; 24 h est minuit le lendemain."""
+    if hour == 24:
+        return datetime.combine(day + timedelta(days=1), time(), tz)
+    return datetime.combine(day, time(hour), tz)
+
+
+def watering_periods(day: date, parity: str, system: str, tz: tzinfo) -> list[tuple[datetime, datetime]]:
+    """Les périodes d'arrosage permises ce jour-là."""
+    if not watering_day(day, parity):
+        return []
+    return [(_at(day, start, tz), _at(day, end, tz)) for start, end in WATERING_HOURS[system]]
+
+
+def next_watering_period(
+    now: datetime, parity: str, system: str, tz: tzinfo
+) -> tuple[datetime, datetime] | None:
+    """La période en cours, sinon la prochaine (au plus un an plus tard)."""
+    today = now.astimezone(tz).date()
+    for offset in range(370):
+        for start, end in watering_periods(today + timedelta(days=offset), parity, system, tz):
+            if end > now:
+                return start, end
+    return None  # pragma: no cover
+
+
+def watering_ban(texts: list[str]) -> str | None:
+    """Le texte d'un avis ou d'une nouvelle qui interdit l'arrosage, s'il y en a un.
+
+    Détection par mots : « arrosage » avec « interdit » ou « défendu », sauf une levée d'interdiction.
+    """
+    for text in texts:
+        words = normalize(text)
+        if "ARROSAGE" not in words or not ("INTERDI" in words or "DEFENDU" in words):
+            continue
+        if re.search(r"\bLEVE(E|ES)?\b", words):
+            continue
+        return text
+    return None
+
+
+# Écoparc de la MRC (page Coordonnées et horaires).
+
+_SEASON_RE = re.compile(r"^DU (\d{1,2})(?:ER)? ([A-Z]+) AU (\d{1,2})(?:ER)? ([A-Z]+)$")
+_DAY_RE = re.compile(r"^([A-Z]+)\s*\*?\s*:\s*(.+)$")
+_HOURS_RE = re.compile(r"(\d{1,2})\s*H\s*(\d{2})?\s*A\s*(\d{1,2})\s*H\s*(\d{2})?")
+_SPECIAL_RE = re.compile(r"^((?:\d{1,2}(?:ER)? [A-Z]+(?:,| ET)? ?)+)\s*:\s*(.+)$")
+_CLOSED_RE = re.compile(r"FERME LE (.+)$")
+_DATE_LIST_RE = re.compile(r"(\d{1,2})(?:\s*ER)?\b")
+WEEKDAY_NAMES = {name.upper(): index for index, name in enumerate(WEEKDAYS)}
+
+
+def _hours(value: str) -> tuple[time, time] | None:
+    """« 8h30 à 17h » ou « Fermé »."""
+    match = _HOURS_RE.search(value)
+    if match is None:
+        return None
+    return time(int(match[1]), int(match[2] or 0)), time(int(match[3]) % 24, int(match[4] or 0))
+
+
+def _month_days(value: str) -> list[tuple[int, int]]:
+    """« 26 DECEMBRE ET 2 JANVIER » ou « 1ER JANVIER ET LES 24, 25 ET 31 DECEMBRE »."""
+    found: list[tuple[int, int]] = []
+    pending: list[int] = []
+    for token in re.findall(r"\d{1,2}|[A-Z]+", value):
+        if token.isdigit():
+            pending.append(int(token))
+        elif token in MONTHS:
+            found.extend((MONTHS[token], number) for number in pending)
+            pending = []
+    return found
+
+
+@dataclass(frozen=True)
+class EcoparcSeason:
+    """Une saison de l'écoparc et ses heures par jour de semaine (None : fermé)."""
+
+    start: tuple[int, int]
+    end: tuple[int, int]
+    days: dict[int, tuple[time, time] | None]
+
+    def contains(self, day: date) -> bool:
+        """Vrai si le jour est dans la saison (une saison peut chevaucher le Nouvel An)."""
+        key = (day.month, day.day)
+        if self.start <= self.end:
+            return self.start <= key <= self.end
+        return key >= self.start or key <= self.end
+
+
+@dataclass(frozen=True)
+class EcoparcHours:
+    """Les heures de l'écoparc telles que publiées par la MRC."""
+
+    seasons: tuple[EcoparcSeason, ...]
+    special: dict[tuple[int, int], tuple[time, time]] = dc_field(default_factory=dict)
+    closed: frozenset[tuple[int, int]] = frozenset()
+
+    def hours(self, day: date) -> tuple[time, time] | None:
+        """Les heures d'ouverture ce jour-là, ou None si c'est fermé."""
+        key = (day.month, day.day)
+        if key in self.closed:
+            return None
+        if key in self.special:
+            return self.special[key]
+        for season in self.seasons:
+            if season.contains(day):
+                return season.days.get(day.weekday())
+        return None
+
+    def periods(self, first: date, last: date, tz: tzinfo) -> list[tuple[datetime, datetime]]:
+        """Les heures d'ouverture de first à last."""
+        found = []
+        day = first
+        while day <= last:
+            if (hours := self.hours(day)) is not None:
+                found.append((datetime.combine(day, hours[0], tz), datetime.combine(day, hours[1], tz)))
+            day += timedelta(days=1)
+        return found
+
+    def next_period(self, now: datetime, tz: tzinfo) -> tuple[datetime, datetime] | None:
+        """L'ouverture en cours, sinon la prochaine (au plus un mois plus tard)."""
+        today = now.astimezone(tz).date()
+        return next(
+            (period for period in self.periods(today, today + timedelta(days=31), tz) if period[1] > now),
+            None,
+        )
+
+
+def parse_ecoparc(page: str) -> EcoparcHours:
+    """Les saisons, les heures spéciales et les jours fermés de la page Coordonnées et horaires."""
+    seasons: list[EcoparcSeason] = []
+    special: dict[tuple[int, int], tuple[time, time]] = {}
+    closed: set[tuple[int, int]] = set()
+    current: EcoparcSeason | None = None
+    for line in html_to_text(page).split("\n"):
+        text = normalize(line)
+        if match := _SEASON_RE.match(text):
+            if match[2] not in MONTHS or match[4] not in MONTHS:
+                continue
+            current = EcoparcSeason((MONTHS[match[2]], int(match[1])), (MONTHS[match[4]], int(match[3])), {})
+            seasons.append(current)
+        elif match := _CLOSED_RE.search(text):
+            closed.update(_month_days(match[1]))
+        elif (match := _SPECIAL_RE.match(text)) and (hours := _hours(match[2])):
+            for key in _month_days(match[1]):
+                special[key] = hours
+        elif current is not None and (match := _DAY_RE.match(text)) and match[1] in WEEKDAY_NAMES:
+            current.days[WEEKDAY_NAMES[match[1]]] = _hours(match[2])
+    if not seasons or not any(season.days for season in seasons):
+        raise ValueError("La page de l'écoparc n'a pas d'heures d'ouverture")
+    return EcoparcHours(tuple(seasons), special, frozenset(closed))
 
 
 # Plage du parc Léo-Jacques (récit ArcGIS « Loisirs estivaux »).

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
@@ -9,17 +10,28 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .city import COLLECTION_KINDS, CityEvent, dog_licence_events
+from .city import COLLECTION_KINDS, CityEvent, dog_licence_events, water_meter_events
 from .const import (
     CONF_DOG_LICENCE,
+    CONF_WATER_METER,
     DEVICE_CITY_CALENDARS,
     DEVICE_COLLECTION,
     DEVICE_DOG_LICENCE,
+    DEVICE_LIBRARY,
     DEVICE_TAXES,
+    DEVICE_WATER_METER,
     DOG_LICENCE_URL,
+    LIBRARY_CATEGORIES,
+    WATER_METER_URL,
 )
-from .coordinator import CalendarCoordinator, TaxesCoordinator, VilleLAssomptionConfigEntry
+from .coordinator import (
+    CalendarCoordinator,
+    CategoriesCoordinator,
+    TaxesCoordinator,
+    VilleLAssomptionConfigEntry,
+)
 from .entity import KeptDataEntity, VilleLAssomptionStaticEntity
+from .schedules import EcoparcCalendar, WateringCalendar
 
 PARALLEL_UPDATES = 0
 
@@ -34,10 +46,26 @@ async def async_setup_entry(
     entities: list[CalendarEntity] = []
     if data.calendar is not None:
         entities.extend(CityCalendar(data.calendar, kind) for kind in data.calendar.kinds)
+    if data.categories is not None:
+        entities.extend(CategoryCalendar(data.categories, key) for key in data.categories.keys)
     if data.taxes is not None:
         entities.append(TaxesCalendar(data.taxes))
     if CONF_DOG_LICENCE in data.groups:
-        entities.append(DogLicenceCalendar(entry))
+        entities.append(
+            RuleCalendar(
+                entry, "calendrier_licence_chien", DEVICE_DOG_LICENCE, dog_licence_events, DOG_LICENCE_URL
+            )
+        )
+    if CONF_WATER_METER in data.groups:
+        entities.append(
+            RuleCalendar(
+                entry, "calendrier_compteur_eau", DEVICE_WATER_METER, water_meter_events, WATER_METER_URL
+            )
+        )
+    if data.watering is not None:
+        entities.append(WateringCalendar(entry))
+    if data.ecoparc is not None:
+        entities.append(EcoparcCalendar(data.ecoparc))
     async_add_entities(entities)
 
 
@@ -99,6 +127,27 @@ class CityCalendar(KeptDataEntity[CalendarCoordinator], CalendarEntity):
         return _between(self.coordinator.events(self.kind), start_date, end_date)
 
 
+class CategoryCalendar(KeptDataEntity[CategoriesCoordinator], CalendarEntity):
+    """Les événements d'une catégorie du calendrier de la Ville ou de la bibliothèque."""
+
+    def __init__(self, coordinator: CategoriesCoordinator, key: str) -> None:
+        """Prépare le calendrier."""
+        device = DEVICE_LIBRARY if key in LIBRARY_CATEGORIES else DEVICE_CITY_CALENDARS
+        super().__init__(coordinator, f"calendrier_{key}", device=device)
+        self.key = key
+
+    @property
+    def event(self) -> CalendarEvent | None:
+        """L'événement d'aujourd'hui, sinon le prochain."""
+        return _next(self.coordinator.events(self.key))
+
+    async def async_get_events(
+        self, hass: HomeAssistant, start_date: datetime, end_date: datetime
+    ) -> list[CalendarEvent]:
+        """Les événements entre deux moments."""
+        return _between(self.coordinator.events(self.key), start_date, end_date)
+
+
 class TaxesCalendar(KeptDataEntity[TaxesCoordinator], CalendarEntity):
     """Les échéances des versements de taxes et l'envoi des comptes."""
 
@@ -119,22 +168,26 @@ class TaxesCalendar(KeptDataEntity[TaxesCoordinator], CalendarEntity):
         return _between(self.coordinator.data or [], start_date, end_date)
 
 
-class DogLicenceCalendar(VilleLAssomptionStaticEntity, CalendarEntity):
-    """Rappels de la licence pour chien, d'après la règle fixe de la Ville."""
+class RuleCalendar(VilleLAssomptionStaticEntity, CalendarEntity):
+    """Rappels tirés d'une règle fixe de la Ville (licence pour chien, lecture du compteur d'eau)."""
 
-    def __init__(self, entry: VilleLAssomptionConfigEntry) -> None:
+    def __init__(
+        self,
+        entry: VilleLAssomptionConfigEntry,
+        key: str,
+        device: str,
+        rule: Callable[[int, str | None], list[CityEvent]],
+        url: str,
+    ) -> None:
         """Prépare le calendrier."""
-        super().__init__(entry, "calendrier_licence_chien", DEVICE_DOG_LICENCE)
+        super().__init__(entry, key, device)
         self._attr_name = None
+        self._rule = rule
+        self._url = url
 
-    @staticmethod
-    def _events(first: date, last: date) -> list[CityEvent]:
+    def _events(self, first: date, last: date) -> list[CityEvent]:
         """Les rappels des années de first à last."""
-        return [
-            event
-            for year in range(first.year, last.year + 1)
-            for event in dog_licence_events(year, DOG_LICENCE_URL)
-        ]
+        return [event for year in range(first.year, last.year + 1) for event in self._rule(year, self._url)]
 
     @property
     def event(self) -> CalendarEvent | None:

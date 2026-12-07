@@ -9,6 +9,15 @@ BASE_URL = "https://www.ville.lassomption.qc.ca/"
 POPUP_URL = f"{BASE_URL}ajax_asset/frontend_controller.php"
 PARKING_PAGE_URL = f"{BASE_URL}stationnement-hivernal-vla/"
 CALENDAR_URL = BASE_URL + "calendrier/{month:02d}-{year}/"
+LIBRARY_CALENDAR_URL = BASE_URL + "calendrier-des-activites-bibliotheque/{month:02d}-{year}/"
+WATERING_URL = f"{BASE_URL}arrosage-des-pelouses/"
+WATER_METER_URL = f"{BASE_URL}compteur-eau/"
+WATER_METER_FORM_URL = "https://services.ville.lassomption.qc.ca/compteurs/entree_lecture"
+# Écoparc de la MRC de L'Assomption.
+ECOPARC_URL = (
+    "https://www.mrclassomption.qc.ca/services/amenagement-du-territoire/environnement/"
+    "gestion-des-matieres-residuelles/ecoparcs/coordonnees-et-horaires"
+)
 NEWS_URL = f"{BASE_URL}nouvelles/"
 TAXES_URL = f"{BASE_URL}paiement-taxes/"
 DOG_LICENCE_URL = f"{BASE_URL}licence-chiens/"
@@ -33,14 +42,36 @@ NEWS_INTERVAL = timedelta(hours=1)
 RINKS_INTERVAL = timedelta(minutes=30)
 TAXES_INTERVAL = timedelta(hours=12)
 BEACH_INTERVAL = timedelta(hours=1)
+CATEGORIES_INTERVAL = timedelta(hours=12)
+ECOPARC_INTERVAL = timedelta(hours=24)
 REQUEST_TIMEOUT = 20
 
 # Le calendrier est lu du mois passé jusqu'au premier mois vide, sans dépasser cette limite.
 CALENDAR_MAX_MONTHS = 26
+# Les calendriers par catégorie : le mois en cours et les deux suivants.
+CATEGORY_MONTHS = 3
+
+# Catégories des calendriers du site (filtre « categorie[] »). Les collectes ont leur propre lecture.
+CITY_CATEGORIES = {"sport_loisirs": 6, "culturel": 14, "cour_municipale": 16, "autres": 17}
+LIBRARY_CATEGORIES = {
+    "biblio_ados": 8,
+    "biblio_adultes": 9,
+    "biblio_jeunes": 10,
+    "biblio_bibliotheque": 7,
+    "biblio_expositions": 18,
+}
 
 # Options.
 CONF_SECTOR = "secteur"
 CONF_RADIUS = "rayon"
+CONF_CIVIC_PARITY = "numero_civique"
+CONF_WATERING_SYSTEM = "systeme_arrosage"
+PARITY_EVEN = "pair"
+PARITY_ODD = "impair"
+PARITIES = [PARITY_EVEN, PARITY_ODD]
+SYSTEM_HOSE = "boyau"
+SYSTEM_SPRINKLER = "gicleurs"
+WATERING_SYSTEMS = [SYSTEM_HOSE, SYSTEM_SPRINKLER]
 
 # Groupes qu'on active ou désactive dans les options. Un groupe désactivé n'a aucune entité
 # et sa source n'est pas lue.
@@ -53,6 +84,10 @@ CONF_RINKS = "patinoires"
 CONF_TAXES = "taxes"
 CONF_DOG_LICENCE = "licence_chien"
 CONF_BEACH = "plage"
+CONF_LIBRARY = "bibliotheque"
+CONF_WATERING = "arrosage"
+CONF_ECOPARC = "ecoparc"
+CONF_WATER_METER = "compteur_eau"
 GROUP_DEFAULTS = {
     CONF_PARKING: True,
     CONF_COLLECTIONS: True,
@@ -63,6 +98,10 @@ GROUP_DEFAULTS = {
     CONF_TAXES: True,
     CONF_DOG_LICENCE: False,
     CONF_BEACH: False,
+    CONF_LIBRARY: False,
+    CONF_WATERING: False,
+    CONF_ECOPARC: False,
+    CONF_WATER_METER: False,
 }
 SECTOR_EAST = "est"
 SECTOR_WEST = "ouest"
@@ -78,6 +117,8 @@ SOURCE_NEWS = "nouvelles"
 SOURCE_RINKS = "patinoires"
 SOURCE_TAXES = "taxes"
 SOURCE_BEACH = "plage"
+SOURCE_CATEGORIES = "categories"
+SOURCE_ECOPARC = "ecoparc"
 
 # Résultat de la dernière lecture du site (capteur de diagnostic).
 RESULT_OK = "ok"
@@ -104,4 +145,8 @@ DEVICE_RINKS = "patinoires"
 DEVICE_TAXES = "taxes"
 DEVICE_DOG_LICENCE = "licence_chien"
 DEVICE_BEACH = "plage"
+DEVICE_LIBRARY = "bibliotheque"
+DEVICE_WATERING = "arrosage"
+DEVICE_ECOPARC = "ecoparc"
+DEVICE_WATER_METER = "compteur_eau"
 DEVICE_COLLECTION = "collecte_{kind}"

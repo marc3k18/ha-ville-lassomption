@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as time_of_day, timedelta
 import logging
 from typing import Any
 
@@ -15,14 +15,31 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import CalendarData, Reading, VilleLAssomptionClient, VilleLAssomptionError
-from .city import KIND_TAX_PAYMENT, SECTOR_KINDS, Alert, Beach, CityEvent, NewsItem, Rink
+from .city import (
+    KIND_TAX_PAYMENT,
+    SECTOR_KINDS,
+    WATERING_HOURS,
+    Alert,
+    Beach,
+    CityEvent,
+    EcoparcHours,
+    NewsItem,
+    Rink,
+    in_watering_season,
+    next_watering_period,
+    watering_ban,
+    watering_day,
+    watering_periods,
+)
 from .const import (
     ALERTS_INTERVAL,
     BEACH_INTERVAL,
     CALENDAR_INTERVAL,
+    CATEGORIES_INTERVAL,
     CONF_RADIUS,
     DEFAULT_RADIUS,
     DOMAIN,
+    ECOPARC_INTERVAL,
     GROUP_DEFAULTS,
     ISSUE_BAD_ANSWER,
     NEWS_INTERVAL,
@@ -31,6 +48,8 @@ from .const import (
     SOURCE_ALERTS,
     SOURCE_BEACH,
     SOURCE_CALENDAR,
+    SOURCE_CATEGORIES,
+    SOURCE_ECOPARC,
     SOURCE_NEWS,
     SOURCE_PARKING,
     SOURCE_RINKS,
@@ -208,6 +227,46 @@ class CalendarCoordinator(SourceCoordinator[CalendarData]):
         return [event for event in self.events(kind) if event.day == day]
 
 
+class CategoriesCoordinator(SourceCoordinator[dict[str, tuple[CityEvent, ...]]]):
+    """Lit les calendriers par catégorie (Ville et bibliothèque) deux fois par jour."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+        keys: tuple[str, ...],
+    ) -> None:
+        """Prépare le coordinateur pour les catégories des groupes activés."""
+        super().__init__(hass, entry, client, SOURCE_CATEGORIES, CATEGORIES_INTERVAL)
+        self.keys = keys
+
+    async def _async_fetch(self) -> tuple[dict[str, tuple[CityEvent, ...]], Reading]:
+        """Va chercher chaque catégorie."""
+        return await self.client.async_read_categories(dt_util.now().date(), self.keys)
+
+    def events(self, key: str) -> list[CityEvent]:
+        """Les événements d'une catégorie."""
+        return list((self.data or {}).get(key, ()))
+
+
+class EcoparcCoordinator(SourceCoordinator[EcoparcHours]):
+    """Lit les heures de l'écoparc une fois par jour."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_ECOPARC, ECOPARC_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[EcoparcHours, Reading]:
+        """Va chercher les heures."""
+        return await self.client.async_read_ecoparc()
+
+
 class AlertsCoordinator(SourceCoordinator[list[Alert]]):
     """Lit la carte Info-Travaux aux 15 minutes et repère les nouvelles alertes."""
 
@@ -325,6 +384,86 @@ class RinksCoordinator(SourceCoordinator[list[Rink]]):
         return next((rink for rink in self.data or [] if rink.key == key), None)
 
 
+# Une nouvelle de plus de deux semaines ne compte plus pour une interdiction d'arrosage.
+WATERING_NEWS_DAYS = 14
+
+
+def french_time(moment: datetime | time_of_day) -> str:
+    """Ex. : « 8 h 30 », « 17 h »."""
+    if moment.hour == 0 and moment.minute == 0:
+        return "minuit"
+    return f"{moment.hour} h {moment.minute:02d}" if moment.minute else f"{moment.hour} h"
+
+
+@dataclass
+class WateringRule:
+    """La règle d'arrosage pour la maison, et l'interdiction temporaire lue dans l'avis ou les nouvelles."""
+
+    parity: str
+    system: str
+    parking: VilleLAssomptionCoordinator | None = None
+    news: NewsCoordinator | None = None
+
+    @property
+    def sources(self) -> list[SourceCoordinator[Any]]:
+        """Les sources qui peuvent annoncer une interdiction."""
+        return [source for source in (self.parking, self.news) if source is not None]
+
+    def ban(self) -> str | None:
+        """Le texte de l'interdiction temporaire en vigueur, s'il y en a une."""
+        texts: list[str] = []
+        if self.parking is not None and self.parking.data is not None:
+            texts.append(f"{self.parking.data.title} : {self.parking.data.text}")
+        if self.news is not None and (item := self.news.data) is not None:
+            today = dt_util.now().date()
+            if item.published is None or (today - item.published).days <= WATERING_NEWS_DAYS:
+                texts.append(f"{item.title} : {item.text}")
+        return watering_ban(texts)
+
+    def hours_text(self) -> str:
+        """Ex. : « de 6 h à 8 h et de 19 h à 22 h »."""
+        return " et ".join(
+            f"de {start} h à {'minuit' if end == 24 else f'{end} h'}"
+            for start, end in WATERING_HOURS[self.system]
+        )
+
+    def periods(self, day: date) -> list[tuple[datetime, datetime]]:
+        """Les périodes permises ce jour-là (sans tenir compte d'une interdiction)."""
+        return watering_periods(day, self.parity, self.system, dt_util.get_default_time_zone())
+
+    def is_watering_day(self, day: date) -> bool:
+        """Vrai si c'est un jour d'arrosage pour cette adresse."""
+        return watering_day(day, self.parity)
+
+    def next_period(self, now: datetime) -> tuple[datetime, datetime] | None:
+        """La période en cours, sinon la prochaine."""
+        return next_watering_period(now, self.parity, self.system, dt_util.get_default_time_zone())
+
+    def allowed_now(self, now: datetime) -> bool:
+        """Vrai si l'arrosage est permis maintenant."""
+        period = self.next_period(now)
+        return period is not None and period[0] <= now < period[1] and self.ban() is None
+
+    def allowed_today(self, today: date) -> bool:
+        """Vrai si c'est un jour d'arrosage et qu'aucune interdiction n'est en vigueur."""
+        return self.is_watering_day(today) and self.ban() is None
+
+    def reason(self, now: datetime) -> str:
+        """Pourquoi l'arrosage est permis ou non, en une phrase."""
+        today = dt_util.as_local(now).date()
+        if (ban := self.ban()) is not None:
+            return f"Interdiction temporaire de la Ville : {ban[:200]}"
+        if not in_watering_season(today):
+            return "Hors saison : l'arrosage des pelouses est permis du 1er mai au 15 septembre."
+        day_kind = "pair" if today.day % 2 == 0 else "impair"
+        if not self.is_watering_day(today):
+            return f"Jour {day_kind} : pas un jour d'arrosage pour un numéro civique {self.parity}."
+        period = self.next_period(now)
+        if period is not None and period[0] <= now < period[1]:
+            return f"Arrosage permis jusqu'à {french_time(dt_util.as_local(period[1]))}."
+        return f"Jour d'arrosage, hors des heures permises ({self.hours_text()})."
+
+
 @dataclass
 class VilleLAssomptionData:
     """Les coordinateurs d'une entrée : None quand le groupe est désactivé."""
@@ -336,6 +475,11 @@ class VilleLAssomptionData:
     rinks: RinksCoordinator | None = None
     taxes: TaxesCoordinator | None = None
     beach: BeachCoordinator | None = None
+    categories: CategoriesCoordinator | None = None
+    ecoparc: EcoparcCoordinator | None = None
+    watering: WateringRule | None = None
+    # L'appareil technique, parent des appareils des groupes.
+    main_device_id: str | None = None
     # Groupes activés (options), clés des entités et des appareils créés, pour retirer ceux des groupes
     # désactivés.
     groups: frozenset[str] = frozenset()
@@ -353,5 +497,7 @@ class VilleLAssomptionData:
             self.rinks,
             self.taxes,
             self.beach,
+            self.categories,
+            self.ecoparc,
         ]
         return [source for source in found if source is not None]
