@@ -1,0 +1,15 @@
+{
+  "domain": "ville_lassomption",
+  "name": "Ville de L'Assomption",
+  "codeowners": [
+    "@marc3k18"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/marc3k18/ha-ville-lassomption",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/marc3k18/ha-ville-lassomption/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "2026.12.0"
+}

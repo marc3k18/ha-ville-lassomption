@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Adds the night parking status and the home page notices of the Ville de L'Assomption (Québec). Home Assistant will check the city's web site every 15 minutes."
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the city's web site. Try again later."
+    },
+    "abort": {
+      "already_configured": "The Ville de L'Assomption is already added.",
+      "single_instance_allowed": "The Ville de L'Assomption is already added."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "stationnement_nuit_permis": {
+        "name": "Night street parking allowed"
+      }
+    },
+    "sensor": {
+      "stationnement_nuit": {
+        "name": "Night street parking",
+        "state": {
+          "permis": "Allowed",
+          "interdit": "Forbidden"
+        },
+        "state_attributes": {
+          "source": {
+            "name": "Source",
+            "state": {
+              "avis": "City notice",
+              "avis_sans_date": "City notice (no date)",
+              "defaut": "Winter rule (no notice)",
+              "hors_saison": "Off season"
+            }
+          },
+          "nuit": { "name": "Night" },
+          "nuit_de_l_avis": { "name": "Night of the notice" },
+          "avis": { "name": "Notice" },
+          "page": { "name": "Page" }
+        }
+      },
+      "avis_accueil": {
+        "name": "Home page notice",
+        "state_attributes": {
+          "texte": { "name": "Text" },
+          "couleur": { "name": "Color" },
+          "stationnement": { "name": "About parking" }
+        }
+      }
+    }
+  }
+}

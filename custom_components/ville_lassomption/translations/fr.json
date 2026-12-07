@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Ajoute l'état du stationnement de nuit et les avis de la page d'accueil de la Ville de L'Assomption (Québec). Home Assistant vérifiera le site de la Ville aux 15 minutes."
+      }
+    },
+    "error": {
+      "cannot_connect": "Le site de la Ville ne répond pas. Réessayez plus tard."
+    },
+    "abort": {
+      "already_configured": "La Ville de L'Assomption est déjà ajoutée.",
+      "single_instance_allowed": "La Ville de L'Assomption est déjà ajoutée."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "stationnement_nuit_permis": {
+        "name": "Stationnement de nuit permis"
+      }
+    },
+    "sensor": {
+      "stationnement_nuit": {
+        "name": "Stationnement de nuit",
+        "state": {
+          "permis": "Permis",
+          "interdit": "Interdit"
+        },
+        "state_attributes": {
+          "source": {
+            "name": "Source",
+            "state": {
+              "avis": "Avis de la Ville",
+              "avis_sans_date": "Avis de la Ville (sans date)",
+              "defaut": "Règle d'hiver (aucun avis)",
+              "hors_saison": "Hors saison"
+            }
+          },
+          "nuit": { "name": "Nuit" },
+          "nuit_de_l_avis": { "name": "Nuit de l'avis" },
+          "avis": { "name": "Avis" },
+          "page": { "name": "Page" }
+        }
+      },
+      "avis_accueil": {
+        "name": "Avis de la page d'accueil",
+        "state_attributes": {
+          "texte": { "name": "Texte" },
+          "couleur": { "name": "Couleur" },
+          "stationnement": { "name": "Sur le stationnement" }
+        }
+      }
+    }
+  }
+}
