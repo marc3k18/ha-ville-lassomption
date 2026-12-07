@@ -15,6 +15,7 @@ from custom_components.ville_lassomption.parser import (
     clean_text,
     current_night,
     in_season,
+    night_label,
     normalize,
     notice_night,
     parking_state,
@@ -136,3 +137,44 @@ def test_parking_state(notice: Notice | None, now: str, status: str, source: str
     assert state.status == status
     assert state.source == source
     assert state.allowed is (status == STATUS_ALLOWED)
+
+
+@pytest.mark.parametrize(
+    ("night", "label"),
+    [
+        (date(2026, 12, 6), "du 6 au 7 décembre"),
+        (date(2026, 12, 31), "du 31 décembre au 1er janvier"),
+        (date(2027, 2, 28), "du 28 février au 1er mars"),
+        (date(2027, 3, 1), "du 1er au 2 mars"),
+    ],
+)
+def test_night_label(night: date, label: str) -> None:
+    assert night_label(night) == label
+
+
+@pytest.mark.parametrize(
+    ("notice", "now", "reason"),
+    [
+        (ALLOWED_NOTICE, "2026-12-06T20:50", "Avis de la Ville pour la nuit du 6 au 7 décembre : permis."),
+        (
+            ALLOWED_NOTICE,
+            "2026-12-07T10:00",
+            "L'avis en ligne vise la nuit du 6 au 7 décembre. Aucun avis encore pour la nuit du 7 au "
+            "8 décembre : règle d'hiver, interdit de minuit à 6 h.",
+        ),
+        (
+            None,
+            "2026-12-07T20:00",
+            "Aucun avis de la Ville pour la nuit du 7 au 8 décembre : "
+            "règle d'hiver, interdit de minuit à 6 h.",
+        ),
+        (
+            Notice("Stationnement - PERMIS", "Ce soir"),
+            "2026-12-07T20:00",
+            "Avis de la Ville sans date reconnue : permis.",
+        ),
+        (None, "2026-07-01T23:00", "Hors saison : aucune interdiction de nuit du 1er avril au 14 novembre."),
+    ],
+)
+def test_reason(notice: Notice | None, now: str, reason: str) -> None:
+    assert parking_state(notice, datetime.fromisoformat(now)).reason == reason
