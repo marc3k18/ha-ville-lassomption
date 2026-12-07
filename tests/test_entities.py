@@ -268,7 +268,24 @@ async def test_rinks(
     assert gone.state == STATE_UNAVAILABLE
 
     diag = await async_get_config_entry_diagnostics(hass, entry)
-    assert set(diag["sources"]) == {"stationnement", "calendrier", "alertes", "nouvelles", "patinoires"}
+    assert set(diag["sources"]) == {
+        "stationnement",
+        "calendrier",
+        "alertes",
+        "nouvelles",
+        "patinoires",
+        "taxes",
+    }
+    assert diag["groups"] == [
+        "alertes",
+        "collectes",
+        "conseil_activites",
+        "nouvelles",
+        "patinoires",
+        "stationnement",
+        "taxes",
+    ]
+    assert len(diag["taxes"]) == 3
     assert diag["sector"] == "est"
     assert diag["calendar"] == {"first_month": "2026-11-01", "last_month": "2027-12-01", "events": 6}
     assert len(diag["alerts"]) == 4

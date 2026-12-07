@@ -17,7 +17,11 @@ Les données publiques de la Ville de L'Assomption (Québec) dans Home Assistant
 - les **alertes Info-Travaux** (bris d'aqueduc, avis d'ébullition, travaux, rues fermées), avec une
   alerte « près de chez moi »;
 - la **dernière nouvelle** publiée par la Ville;
-- en option, l'état des **patinoires extérieures**.
+- les échéances des **taxes municipales**;
+- en option, l'état des **patinoires extérieures** et des rappels pour la **licence de chien**.
+
+Chaque groupe s'active ou se désactive dans les options : un groupe désactivé n'a aucune entité et
+son site n'est pas lu.
 
 Projet communautaire indépendant. Il n'est pas lié à la Ville de L'Assomption ni appuyé par elle.
 En cas de doute, l'avis publié sur le [site de la Ville](https://www.ville.lassomption.qc.ca/stationnement-hivernal-vla/)
@@ -94,6 +98,22 @@ Les alertes viennent de la carte [Info-Travaux](https://bit.ly/Info-travauxVLA) 
 
 « Chez moi » est l'emplacement de la maison dans **Paramètres > Système > Général**.
 
+### Taxes municipales
+
+Les dates viennent de la page [Paiement de taxes](https://www.ville.lassomption.qc.ca/paiement-taxes/)
+de la Ville.
+
+| Entité | Description |
+| --- | --- |
+| `calendar` Taxes municipales | Les échéances des versements et l'envoi des comptes. |
+| `sensor` Prochain versement de taxes, dans | Nombre de jours avant le prochain versement : 0 aujourd'hui. Attributs : date, jour en toutes lettres, titre, page. Vide tant que la Ville n'a pas publié les dates de l'année. |
+
+### Licence pour chien (option)
+
+| Entité | Description |
+| --- | --- |
+| `calendar` Licence pour chien | Renouvellement le 1er janvier, et dernier jour au prix normal (le prix double le 1er mars). Règle fixe tirée de la [page de la Ville](https://www.ville.lassomption.qc.ca/licence-chiens/) : rien n'est lu. |
+
 ### Patinoires (option)
 
 Quand l'option est activée, un capteur par patinoire extérieure : ouverte, fermée ou ouverte
@@ -102,7 +122,8 @@ Quand l'option est activée, un capteur par patinoire extérieure : ouverte, fer
 ### Diagnostic
 
 Ces entités sont dans la section « Diagnostic » de l'appareil. Elles restent disponibles même quand
-le site de la Ville ne répond pas, pour montrer pourquoi.
+le site de la Ville ne répond pas, pour montrer pourquoi. Les entités de l'avis (site joignable, code
+HTTP, etc.) viennent avec le groupe Stationnement de nuit.
 
 | Entité | Description |
 | --- | --- |
@@ -113,7 +134,7 @@ le site de la Ville ne répond pas, pour montrer pourquoi.
 | `sensor` Résultat de la dernière lecture | OK avis trouvé, OK aucun avis, site injoignable, erreur HTTP ou réponse illisible. Attribut : le message d'erreur. |
 | `sensor` Code HTTP | Le code HTTP de la dernière réponse (200 quand tout va bien). |
 | `sensor` Durée de la lecture | En millisecondes. Désactivé par défaut. |
-| `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles et patinoires. Attributs du résultat : erreur, code HTTP, durée. |
+| `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles, patinoires et taxes. Attributs du résultat : erreur, code HTTP, durée. |
 | `button` Lire maintenant | Relit toutes les sources sans attendre. |
 
 Les diagnostics téléchargeables (page de l'intégration, menu, **Télécharger les diagnostics**)
@@ -128,6 +149,7 @@ contiennent aussi la réponse brute du site et le détail de chaque source.
 | Alertes Info-Travaux | Aux 15 minutes. |
 | Dernière nouvelle | Chaque heure. |
 | Patinoires | Aux 30 minutes. |
+| Taxes municipales | Aux 12 heures. |
 
 À minuit et à 6 h, l'état du stationnement est recalculé à la seconde près. Si une source ne répond
 pas, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
@@ -139,11 +161,21 @@ l'emplacement de la maison et le propose. Vous pouvez le changer.
 
 Options (**Paramètres > Appareils et services > Ville de L'Assomption > Configurer**) :
 
-| Option | Description |
-| --- | --- |
-| Secteur de collecte | Est ou ouest. Sert aux déchets et aux encombrants. |
-| Rayon des alertes | En mètres (500 par défaut). Une alerte plus proche allume « Alerte près de chez moi ». |
-| Patinoires extérieures | Ajoute un capteur par patinoire. Désactivé par défaut. |
+| Option | Par défaut | Description |
+| --- | --- | --- |
+| Stationnement de nuit | Activé | Stationnement, avis de la page d'accueil et leur diagnostic. |
+| Collectes | Activé | Calendriers et capteurs des collectes. |
+| Alertes Info-Travaux | Activé | Alertes, alerte près de chez moi et événement Nouvelle alerte. |
+| Séances du conseil et activités | Activé | Les deux calendriers. |
+| Dernière nouvelle | Activé | Le capteur Dernière nouvelle. |
+| Patinoires extérieures | Désactivé | Un capteur par patinoire. |
+| Taxes municipales | Activé | Le calendrier et le capteur des taxes. |
+| Rappels de la licence pour chien | Désactivé | Le calendrier Licence pour chien. |
+| Secteur de collecte | Trouvé | Est ou ouest. Sert aux déchets et aux encombrants. |
+| Rayon des alertes | 500 m | Une alerte plus proche allume « Alerte près de chez moi ». |
+
+Quand un groupe est désactivé, ses entités sont retirées et sa source n'est plus lue. Le bouton
+**Lire maintenant** relit les sources des groupes activés.
 
 Si le secteur ne peut pas être trouvé (maison hors de L'Assomption, carte de la Ville en panne), une
 alerte apparaît dans **Paramètres > Réparations** : choisir le secteur dans les options.
@@ -152,6 +184,7 @@ alerte apparaît dans **Paramètres > Réparations** : choisir le secteur dans l
 
 - Recevoir une notification en fin d'après-midi quand le stationnement est permis cette nuit.
 - Rappeler de sortir le bac la veille de la collecte (« Collecte demain : … »).
+- Rappeler un versement de taxes une semaine avant l'échéance.
 - Être averti d'un bris d'aqueduc ou d'un avis d'ébullition près de chez soi.
 - Afficher les collectes et les séances du conseil dans la carte calendrier d'un tableau de bord.
 
@@ -216,6 +249,21 @@ actions:
       message: "{{ trigger.to_state.attributes.texte }}"
 ```
 
+```yaml
+alias: Taxes municipales - rappel
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.ville_de_l_assomption_prochain_versement_de_taxes_dans
+    below: 8
+conditions: []
+actions:
+  - action: notify.notify
+    data:
+      message: >-
+        {{ state_attr('sensor.ville_de_l_assomption_prochain_versement_de_taxes_dans', 'titre') }}
+        le {{ state_attr('sensor.ville_de_l_assomption_prochain_versement_de_taxes_dans', 'jour') }}.
+```
+
 ## Limites connues
 
 - L'intégration lit le pop-up de la page d'accueil. Si la Ville change son site, la lecture peut
@@ -225,6 +273,8 @@ actions:
 - Les levées d'interdiction ne s'appliquent pas aux rues où la signalisation l'interdit.
 - Les collectes viennent du calendrier publié par la Ville. Une date changée à la dernière minute
   apparaît à la lecture suivante (aux 12 heures, ou avec **Lire maintenant**).
+- Les dates des taxes sont publiées une fois par année, en général en janvier. Avant, le capteur
+  du prochain versement est vide.
 - La carte Info-Travaux efface les fiches terminées : une alerte finie disparaît de la liste.
 - La distance d'une alerte est mesurée jusqu'au point de la fiche; la zone touchée, quand la Ville
   la dessine, compte aussi.

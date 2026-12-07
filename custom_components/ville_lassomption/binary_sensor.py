@@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .city import COLLECTION_KINDS, Alert
-from .const import INFO_TRAVAUX_URL
+from .const import CONF_COLLECTIONS, INFO_TRAVAUX_URL
 from .coordinator import (
     AlertsCoordinator,
     CalendarCoordinator,
@@ -33,15 +33,15 @@ async def async_setup_entry(
 ) -> None:
     """Ajoute les capteurs binaires."""
     data = entry.runtime_data
-    entities: list[BinarySensorEntity] = [
-        ParkingAllowedBinarySensor(data.parking),
-        SiteReachableBinarySensor(data.parking),
-        AlertNearBinarySensor(data.alerts),
-        BoilNoticeNearBinarySensor(data.alerts),
-    ]
-    for kind in COLLECTION_KINDS:
-        entities.append(CollectionDayBinarySensor(data.calendar, kind, TODAY))
-        entities.append(CollectionDayBinarySensor(data.calendar, kind, TOMORROW))
+    entities: list[BinarySensorEntity] = []
+    if data.parking is not None:
+        entities += [ParkingAllowedBinarySensor(data.parking), SiteReachableBinarySensor(data.parking)]
+    if data.alerts is not None:
+        entities += [AlertNearBinarySensor(data.alerts), BoilNoticeNearBinarySensor(data.alerts)]
+    if data.calendar is not None and CONF_COLLECTIONS in data.groups:
+        for kind in COLLECTION_KINDS:
+            entities.append(CollectionDayBinarySensor(data.calendar, kind, TODAY))
+            entities.append(CollectionDayBinarySensor(data.calendar, kind, TOMORROW))
     async_add_entities(entities)
 
 

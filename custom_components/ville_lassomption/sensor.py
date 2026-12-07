@@ -1,4 +1,4 @@
-"""Capteurs : stationnement, avis, collectes, alertes, nouvelles, patinoires et diagnostic."""
+"""Capteurs : stationnement, avis, collectes, alertes, nouvelles, patinoires, taxes et diagnostic."""
 
 from __future__ import annotations
 
@@ -18,13 +18,22 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .city import COLLECTION_KINDS, RINK_CONDITIONS, french_date
-from .const import INFO_TRAVAUX_URL, NEWS_URL, PARKING_PAGE_URL, RESULTS, SOURCE_PARKING
+from .const import (
+    CONF_COLLECTIONS,
+    INFO_TRAVAUX_URL,
+    NEWS_URL,
+    PARKING_PAGE_URL,
+    RESULTS,
+    SOURCE_PARKING,
+    TAXES_URL,
+)
 from .coordinator import (
     AlertsCoordinator,
     CalendarCoordinator,
     NewsCoordinator,
     RinksCoordinator,
     SourceCoordinator,
+    TaxesCoordinator,
     VilleLAssomptionConfigEntry,
     VilleLAssomptionCoordinator,
 )
@@ -89,15 +98,18 @@ async def async_setup_entry(
 ) -> None:
     """Ajoute les capteurs."""
     data = entry.runtime_data
-    entities: list[SensorEntity] = [
-        ParkingSensor(data.parking),
-        NoticeSensor(data.parking),
-        AlertCountSensor(data.alerts),
-        LatestAlertSensor(data.alerts),
-        LatestNewsSensor(data.news),
-    ]
-    entities.extend(DiagnosticSensor(data.parking, description) for description in DIAGNOSTIC_SENSORS)
-    entities.extend(CollectionDaysSensor(data.calendar, kind) for kind in COLLECTION_KINDS)
+    entities: list[SensorEntity] = []
+    if data.parking is not None:
+        entities += [ParkingSensor(data.parking), NoticeSensor(data.parking)]
+        entities.extend(DiagnosticSensor(data.parking, description) for description in DIAGNOSTIC_SENSORS)
+    if data.alerts is not None:
+        entities += [AlertCountSensor(data.alerts), LatestAlertSensor(data.alerts)]
+    if data.news is not None:
+        entities.append(LatestNewsSensor(data.news))
+    if data.calendar is not None and CONF_COLLECTIONS in data.groups:
+        entities.extend(CollectionDaysSensor(data.calendar, kind) for kind in COLLECTION_KINDS)
+    if data.taxes is not None:
+        entities.append(NextTaxPaymentSensor(data.taxes))
     for source in data.sources:
         if source.source != SOURCE_PARKING:
             entities.extend(
@@ -216,6 +228,36 @@ class CollectionDaysSensor(KeptDataEntity[CalendarCoordinator], SensorEntity):
             "jour": french_date(event.day) if event else None,
             "titre": event.title if event else None,
             "secteur": self.coordinator.sector,
+        }
+
+
+class NextTaxPaymentSensor(KeptDataEntity[TaxesCoordinator], SensorEntity):
+    """Nombre de jours avant le prochain versement de taxes (0 : aujourd'hui)."""
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: TaxesCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "prochain_versement_taxes")
+
+    @property
+    def native_value(self) -> int | None:
+        """Jours avant le prochain versement, ou None si aucun n'est publié."""
+        today = dt_util.now().date()
+        event = self.coordinator.next_payment(today)
+        return (event.day - today).days if event else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """La date et le versement."""
+        event = self.coordinator.next_payment(dt_util.now().date())
+        return {
+            "date": event.day.isoformat() if event else None,
+            "jour": french_date(event.day) if event else None,
+            "titre": event.title if event else None,
+            "page": TAXES_URL,
         }
 
 

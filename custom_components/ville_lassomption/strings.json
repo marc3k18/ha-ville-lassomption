@@ -544,6 +544,47 @@
             "name": "Duration (ms)"
           }
         }
+      },
+      "prochain_versement_taxes": {
+        "name": "Next tax payment in",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "derniere_lecture_taxes": {
+        "name": "Last read (taxes)"
+      },
+      "resultat_lecture_taxes": {
+        "name": "Last read result (taxes)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
       }
     },
     "button": {
@@ -572,6 +613,12 @@
       },
       "calendrier_activites": {
         "name": "City activities"
+      },
+      "calendrier_taxes": {
+        "name": "Municipal taxes"
+      },
+      "calendrier_licence_chien": {
+        "name": "Dog licence"
       }
     },
     "event": {
@@ -633,15 +680,30 @@
     "step": {
       "init": {
         "title": "Options",
+        "description": "Choose what the Ville de L'Assomption adds. A disabled group has no entities and its web site is not read.",
         "data": {
+          "stationnement": "Night street parking",
+          "collectes": "Collections (garbage, recycling, organic waste, bulky items, grass and leaves)",
+          "alertes": "Info-Travaux alerts (water and roadwork)",
+          "conseil_activites": "Council meetings and city activities",
+          "nouvelles": "Latest news",
+          "patinoires": "Outdoor rinks",
+          "taxes": "Municipal taxes",
+          "licence_chien": "Dog licence reminders",
           "secteur": "Collection sector",
-          "rayon": "Alert radius around home",
-          "patinoires": "Outdoor rinks"
+          "rayon": "Alert radius around home"
         },
         "data_description": {
-          "secteur": "Garbage and bulky items are collected by sector. It is found from your home address when possible.",
-          "rayon": "An alert (water shut-off, boil water notice, closed street) closer than this, in meters, turns on « Alert near home ».",
-          "patinoires": "Adds one sensor per outdoor rink (open or closed)."
+          "stationnement": "Night street parking status and home page notice, read every 15 minutes.",
+          "collectes": "One calendar per collection type, the days before the next one, and « today » and « tomorrow ».",
+          "alertes": "Water shut-offs, boil water notices and closed streets from the Info-Travaux map, read every 15 minutes.",
+          "conseil_activites": "Two calendars taken from the city calendar.",
+          "nouvelles": "The city's latest news, read every hour.",
+          "patinoires": "One sensor per outdoor rink (open or closed).",
+          "taxes": "A calendar of the payments and of the bill mailing, and the days before the next payment.",
+          "licence_chien": "A calendar: renewal on January 1, last day at the regular price before March 1. Fixed city rule, nothing is read.",
+          "secteur": "Used by collections only. Garbage and bulky items are collected by sector. It is found from your home address when possible.",
+          "rayon": "Used by alerts only. An alert (water shut-off, boil water notice, closed street) closer than this, in meters, turns on « Alert near home »."
         }
       }
     }

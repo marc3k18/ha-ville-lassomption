@@ -173,6 +173,22 @@
           "erreur_http": "mdi:alert-circle",
           "reponse_illisible": "mdi:file-question"
         }
+      },
+      "prochain_versement_taxes": {
+        "default": "mdi:cash-clock"
+      },
+      "derniere_lecture_taxes": {
+        "default": "mdi:clock-check-outline"
+      },
+      "resultat_lecture_taxes": {
+        "default": "mdi:information-outline",
+        "state": {
+          "ok": "mdi:check-circle",
+          "aucun_avis": "mdi:check-circle-outline",
+          "injoignable": "mdi:web-off",
+          "erreur_http": "mdi:alert-circle",
+          "reponse_illisible": "mdi:file-question"
+        }
       }
     },
     "button": {
@@ -201,6 +217,12 @@
       },
       "calendrier_activites": {
         "default": "mdi:calendar-star"
+      },
+      "calendrier_taxes": {
+        "default": "mdi:cash-clock"
+      },
+      "calendrier_licence_chien": {
+        "default": "mdi:dog"
       }
     },
     "event": {

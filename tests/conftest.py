@@ -107,6 +107,13 @@ RINKS = [
     Rink("1_1", "Parc Laurentien", "ouverte", "Bonne", "1, rue A", "1", "10 h à 21 h", None, None),
     Rink("2_4", "Parc du Partage 1", "fermee", None, None, None, None, None, "Fermée pour la saison"),
 ]
+TAXES_PAGE = "https://www.ville.lassomption.qc.ca/paiement-taxes/"
+TAXES = [
+    CityEvent(date(2027, 1, 22), "Taxes municipales : envoi des comptes", TAXES_PAGE, "envoi_taxes"),
+    CityEvent(date(2027, 2, 24), "Taxes municipales : 1er versement", TAXES_PAGE, "versement_taxes"),
+    CityEvent(date(2027, 4, 21), "Taxes municipales : 2e versement", TAXES_PAGE, "versement_taxes"),
+]
+
 NEW_RINK = Rink("3_7", "Parc Nouveau", "ouverte_passable", None, None, None, None, None, None)
 
 
@@ -123,15 +130,18 @@ def mock_entry() -> MockConfigEntry:
 
 @pytest.fixture
 def mock_sources() -> Generator[SimpleNamespace]:
-    """Remplace la lecture des autres sources (calendrier, alertes, nouvelles, patinoires, secteur)."""
+    """Remplace la lecture des autres sources (calendrier, alertes, nouvelles, patinoires, taxes, secteur)."""
     with (
         patch(f"{API}.async_read_calendar", AsyncMock(return_value=(CALENDAR, OK))) as calendar,
         patch(f"{API}.async_read_alerts", AsyncMock(return_value=(ALERTS, OK))) as alerts,
         patch(f"{API}.async_read_news", AsyncMock(return_value=(NEWS, OK))) as news,
         patch(f"{API}.async_read_rinks", AsyncMock(return_value=(RINKS, OK))) as rinks,
+        patch(f"{API}.async_read_taxes", AsyncMock(return_value=(TAXES, OK))) as taxes,
         patch(f"{API}.async_find_sector", AsyncMock(return_value="est")) as sector,
     ):
-        yield SimpleNamespace(calendar=calendar, alerts=alerts, news=news, rinks=rinks, sector=sector)
+        yield SimpleNamespace(
+            calendar=calendar, alerts=alerts, news=news, rinks=rinks, taxes=taxes, sector=sector
+        )
 
 
 @pytest.fixture

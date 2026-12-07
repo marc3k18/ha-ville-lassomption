@@ -21,6 +21,7 @@ from .city import (
     parse_calendar,
     parse_news,
     parse_rinks,
+    parse_taxes,
     sector_found,
 )
 from .const import (
@@ -42,6 +43,7 @@ from .const import (
     RINKS_URL,
     SECTOR_LAYERS,
     SECTORS_URL,
+    TAXES_URL,
 )
 from .parser import Notice, parse_response
 
@@ -191,6 +193,16 @@ class VilleLAssomptionClient:
         except ValueError as err:
             raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
         return item, timer.reading(RESULT_OK)
+
+    async def async_read_taxes(self) -> tuple[list[CityEvent], Reading]:
+        """Lit les échéances des taxes municipales."""
+        timer = _Timer()
+        body = await self._fetch(timer, TAXES_URL)
+        try:
+            events = parse_taxes(body, TAXES_URL)
+        except ValueError as err:
+            raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
+        return events, timer.reading(RESULT_OK)
 
     async def async_read_alerts(
         self, home: tuple[float, float] | None, tz: tzinfo

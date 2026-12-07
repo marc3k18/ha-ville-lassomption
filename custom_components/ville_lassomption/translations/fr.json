@@ -544,6 +544,47 @@
             "name": "Durée (ms)"
           }
         }
+      },
+      "prochain_versement_taxes": {
+        "name": "Prochain versement de taxes, dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "derniere_lecture_taxes": {
+        "name": "Dernière lecture (taxes)"
+      },
+      "resultat_lecture_taxes": {
+        "name": "Résultat de la dernière lecture (taxes)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
       }
     },
     "button": {
@@ -572,6 +613,12 @@
       },
       "calendrier_activites": {
         "name": "Activités de la Ville"
+      },
+      "calendrier_taxes": {
+        "name": "Taxes municipales"
+      },
+      "calendrier_licence_chien": {
+        "name": "Licence pour chien"
       }
     },
     "event": {
@@ -633,15 +680,30 @@
     "step": {
       "init": {
         "title": "Options",
+        "description": "Choisissez ce que la Ville de L'Assomption ajoute. Un groupe désactivé n'a aucune entité et son site n'est pas lu.",
         "data": {
+          "stationnement": "Stationnement de nuit",
+          "collectes": "Collectes (déchets, recyclage, organiques, encombrants, gazon et feuilles)",
+          "alertes": "Alertes Info-Travaux (eau et travaux)",
+          "conseil_activites": "Séances du conseil et activités de la Ville",
+          "nouvelles": "Dernière nouvelle",
+          "patinoires": "Patinoires extérieures",
+          "taxes": "Taxes municipales",
+          "licence_chien": "Rappels de la licence pour chien",
           "secteur": "Secteur de collecte",
-          "rayon": "Rayon des alertes autour de la maison",
-          "patinoires": "Patinoires extérieures"
+          "rayon": "Rayon des alertes autour de la maison"
         },
         "data_description": {
-          "secteur": "Les déchets et les encombrants sont ramassés par secteur. Il est trouvé à partir de l'adresse de la maison quand c'est possible.",
-          "rayon": "Une alerte (coupure d'eau, avis d'ébullition, rue fermée) plus proche que ceci, en mètres, allume « Alerte près de chez moi ».",
-          "patinoires": "Ajoute un capteur par patinoire extérieure (ouverte ou fermée)."
+          "stationnement": "État du stationnement de nuit dans la rue et avis de la page d'accueil, lus aux 15 minutes.",
+          "collectes": "Un calendrier par type de collecte, le nombre de jours avant la prochaine, et « aujourd'hui » et « demain ».",
+          "alertes": "Coupures d'eau, avis d'ébullition et rues fermées de la carte Info-Travaux, lus aux 15 minutes.",
+          "conseil_activites": "Deux calendriers tirés du calendrier de la Ville.",
+          "nouvelles": "La plus récente nouvelle de la Ville, lue chaque heure.",
+          "patinoires": "Un capteur par patinoire extérieure (ouverte ou fermée).",
+          "taxes": "Un calendrier des versements et de l'envoi des comptes, et le nombre de jours avant le prochain versement.",
+          "licence_chien": "Un calendrier : renouvellement le 1er janvier, dernier jour au prix normal avant le 1er mars. Règle fixe de la Ville, rien n'est lu.",
+          "secteur": "Utile aux collectes seulement. Les déchets et les encombrants sont ramassés par secteur. Il est trouvé à partir de l'adresse de la maison quand c'est possible.",
+          "rayon": "Utile aux alertes seulement. Une alerte (coupure d'eau, avis d'ébullition, rue fermée) plus proche que ceci, en mètres, allume « Alerte près de chez moi »."
         }
       }
     }

@@ -18,8 +18,9 @@ async def async_setup_entry(
     entry: VilleLAssomptionConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Ajoute l'entité d'événement."""
-    async_add_entities([NewAlertEvent(entry.runtime_data.alerts)])
+    """Ajoute l'entité d'événement, si les alertes sont activées."""
+    if (alerts := entry.runtime_data.alerts) is not None:
+        async_add_entities([NewAlertEvent(alerts)])
 
 
 class NewAlertEvent(VilleLAssomptionEntity[AlertsCoordinator], EventEntity):
