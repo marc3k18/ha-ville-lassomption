@@ -1,7 +1,8 @@
-"""Entité de base."""
+"""Entités de base."""
 
 from __future__ import annotations
 
+from homeassistant.const import EntityCategory
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -28,3 +29,14 @@ class VilleLAssomptionEntity(CoordinatorEntity[VilleLAssomptionCoordinator]):
             entry_type=DeviceEntryType.SERVICE,
             configuration_url=BASE_URL,
         )
+
+
+class VilleLAssomptionDiagnosticEntity(VilleLAssomptionEntity):
+    """Entité de diagnostic : reste disponible même quand le site ne répond pas."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def available(self) -> bool:
+        """Toujours disponible, pour montrer pourquoi la lecture échoue."""
+        return True

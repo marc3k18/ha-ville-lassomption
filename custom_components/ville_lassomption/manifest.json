@@ -1,6 +1,9 @@
 {
   "domain": "ville_lassomption",
   "name": "Ville de L'Assomption",
+  "categories": [
+    "local_services"
+  ],
   "codeowners": [
     "@marc3k18"
   ],

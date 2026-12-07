@@ -16,7 +16,36 @@
   "entity": {
     "binary_sensor": {
       "stationnement_nuit_permis": {
-        "name": "Night street parking allowed"
+        "name": "Night street parking allowed",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Why"
+          },
+          "source": {
+            "name": "Source",
+            "state": {
+              "avis": "City notice",
+              "avis_sans_date": "City notice (no date)",
+              "defaut": "Winter rule (no notice)",
+              "hors_saison": "Off season"
+            }
+          },
+          "nuit": {
+            "name": "Night"
+          },
+          "nuit_de_l_avis": {
+            "name": "Night of the notice"
+          },
+          "avis": {
+            "name": "Notice"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "site_joignable": {
+        "name": "City web site reachable"
       }
     },
     "sensor": {
@@ -27,6 +56,9 @@
           "interdit": "Forbidden"
         },
         "state_attributes": {
+          "pourquoi": {
+            "name": "Why"
+          },
           "source": {
             "name": "Source",
             "state": {
@@ -36,20 +68,86 @@
               "hors_saison": "Off season"
             }
           },
-          "nuit": { "name": "Night" },
-          "nuit_de_l_avis": { "name": "Night of the notice" },
-          "avis": { "name": "Notice" },
-          "page": { "name": "Page" }
+          "nuit": {
+            "name": "Night"
+          },
+          "nuit_de_l_avis": {
+            "name": "Night of the notice"
+          },
+          "avis": {
+            "name": "Notice"
+          },
+          "page": {
+            "name": "Page"
+          }
         }
       },
       "avis_accueil": {
         "name": "Home page notice",
         "state_attributes": {
-          "texte": { "name": "Text" },
-          "couleur": { "name": "Color" },
-          "stationnement": { "name": "About parking" }
+          "texte": {
+            "name": "Text"
+          },
+          "couleur": {
+            "name": "Color"
+          },
+          "stationnement": {
+            "name": "About parking"
+          }
+        }
+      },
+      "derniere_lecture": {
+        "name": "Last read"
+      },
+      "derniere_lecture_reussie": {
+        "name": "Last successful read"
+      },
+      "prochaine_lecture": {
+        "name": "Next read"
+      },
+      "code_http": {
+        "name": "HTTP code"
+      },
+      "duree_lecture": {
+        "name": "Read duration"
+      },
+      "resultat_lecture": {
+        "name": "Last read result",
+        "state": {
+          "ok": "OK, notice found",
+          "aucun_avis": "OK, no notice",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          }
         }
       }
+    },
+    "button": {
+      "lire_maintenant": {
+        "name": "Read now"
+      }
+    }
+  },
+  "exceptions": {
+    "injoignable": {
+      "message": "The city's web site cannot be reached: {error}"
+    },
+    "erreur_http": {
+      "message": "The city's web site returned an error: {error}"
+    },
+    "reponse_illisible": {
+      "message": "The city's web site sent an answer in an unknown format: {error}"
+    }
+  },
+  "issues": {
+    "reponse_illisible": {
+      "title": "The city's web site changed its format",
+      "description": "The Ville de L'Assomption web site answered in a format the integration does not understand. The night parking status cannot be trusted until it is fixed. Check for an update of the integration, or open an issue on GitHub with the diagnostics."
     }
   }
 }
