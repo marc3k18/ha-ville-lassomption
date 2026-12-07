@@ -1,5 +1,6 @@
-"""Tests de la configuration."""
+"""Tests de la configuration et des options."""
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import SOURCE_USER
@@ -8,29 +9,57 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ville_lassomption.api import Reading, VilleLAssomptionError
-from custom_components.ville_lassomption.const import DOMAIN, NAME, RESULT_UNREACHABLE
+from custom_components.ville_lassomption.const import (
+    CONF_RADIUS,
+    CONF_RINKS,
+    CONF_SECTOR,
+    DOMAIN,
+    NAME,
+    RESULT_UNREACHABLE,
+)
 
-from .conftest import FLOW_CLIENT
+from .conftest import FLOW_CLIENT, FLOW_SECTOR
 
 SETUP = "custom_components.ville_lassomption.async_setup_entry"
+DOWN = VilleLAssomptionError(Reading(RESULT_UNREACHABLE, error="down"))
+
+
+def sector_default(result: dict) -> str | None:
+    """Valeur proposée pour le secteur dans le formulaire."""
+    for key in result["data_schema"].schema:
+        if key == CONF_SECTOR:
+            default = key.default
+            return default() if callable(default) else None
+    return None
 
 
 async def test_user_flow(hass: HomeAssistant) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
+    with patch(FLOW_SECTOR, AsyncMock(return_value="ouest")) as find:
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "user"
+        assert sector_default(result) == "ouest"
 
-    down = VilleLAssomptionError(Reading(RESULT_UNREACHABLE, error="down"))
-    with patch(FLOW_CLIENT, AsyncMock(side_effect=down)):
-        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "cannot_connect"}
+        with patch(FLOW_CLIENT, AsyncMock(side_effect=DOWN)):
+            result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SECTOR: "ouest"})
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {"base": "cannot_connect"}
+        # Le secteur n'est cherché qu'une fois.
+        assert find.call_count == 1
 
-    with patch(FLOW_CLIENT, AsyncMock(return_value=None)), patch(SETUP, return_value=True):
-        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        with patch(FLOW_CLIENT, AsyncMock(return_value=None)), patch(SETUP, return_value=True):
+            result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SECTOR: "ouest"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == NAME
     assert result["data"] == {}
+    assert result["options"] == {CONF_SECTOR: "ouest", CONF_RADIUS: 500, CONF_RINKS: False}
+
+
+async def test_user_flow_sector_not_found(hass: HomeAssistant) -> None:
+    with patch(FLOW_SECTOR, AsyncMock(side_effect=DOWN)):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+    assert sector_default(result) is None
 
 
 async def test_single_instance(hass: HomeAssistant, mock_entry: MockConfigEntry) -> None:
@@ -38,3 +67,30 @@ async def test_single_instance(hass: HomeAssistant, mock_entry: MockConfigEntry)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] in ("single_instance_allowed", "already_configured")
+
+
+async def test_options_flow(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, mock_read: AsyncMock, mock_sources: SimpleNamespace
+) -> None:
+    mock_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    # Le secteur trouvé à partir de l'adresse est gardé dans les options.
+    assert mock_entry.options == {CONF_SECTOR: "est"}
+
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SECTOR: "ouest", CONF_RADIUS: 1000, CONF_RINKS: True}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_entry.options == {CONF_SECTOR: "ouest", CONF_RADIUS: 1000, CONF_RINKS: True}
+
+    # Rechargée avec les nouvelles options.
+    data = mock_entry.runtime_data
+    assert data.calendar.sector == "ouest"
+    assert data.alerts.radius == 1000
+    assert data.rinks is not None
+    assert mock_sources.rinks.call_count == 1
