@@ -245,7 +245,7 @@ HTTP, etc.) viennent avec le groupe Stationnement de nuit.
 | `sensor` Dernière lecture | Heure de la dernière tentative de lecture de l'avis. |
 | `sensor` Dernière lecture réussie | Heure de la dernière lecture réussie de l'avis. |
 | `sensor` Prochaine lecture | Heure prévue de la prochaine lecture de l'avis. |
-| `sensor` Résultat de la dernière lecture | OK avis trouvé, OK aucun avis, site injoignable, erreur HTTP ou réponse illisible. Attribut : le message d'erreur. |
+| `sensor` Résultat de la dernière lecture | OK avis trouvé, OK aucun avis, site injoignable, erreur HTTP, réponse illisible ou copie locale (le site n'a pas répondu). Attribut : le message d'erreur. |
 | `sensor` Code HTTP | Le code HTTP de la dernière réponse (200 quand tout va bien). |
 | `sensor` Durée de la lecture | En millisecondes. Désactivé par défaut. |
 | `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles, patinoires et taxes. Attributs du résultat : erreur, code HTTP, durée. |
@@ -272,6 +272,19 @@ contiennent aussi la réponse brute du site et le détail de chaque source.
 
 À minuit et à 6 h, l'état du stationnement est recalculé à la seconde près. Si une source ne répond
 pas, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
+
+### Sans Internet
+
+Chaque page lue avec succès est gardée sur le disque de Home Assistant (dans `.storage`, compressée).
+Si le site ne répond pas, l'intégration se sert de cette copie locale, au démarrage comme en marche :
+elle démarre donc même sans Internet, avec les dernières collectes, calendriers, alertes, etc.
+
+- Le résultat de lecture devient **Copie locale** et « Dernière lecture réussie » ne bouge pas.
+- Après 2 jours sur la copie, une alerte apparaît dans **Paramètres > Réparations**.
+- Un avis de stationnement de plus de 12 heures n'est pas repris : sans avis frais, c'est la règle
+  d'hiver (interdit de minuit à 6 h).
+- La toute première installation a besoin d'Internet. La copie est effacée quand l'intégration est
+  supprimée.
 
 ## Configuration
 
@@ -445,7 +458,8 @@ actions:
 
 - **Les entités sont indisponibles** : regarder « Résultat de la dernière lecture » et « Code HTTP »
   dans la section Diagnostic. « Site injoignable » veut dire que Home Assistant n'arrive pas à joindre
-  le site de la Ville (Internet, DNS, pare-feu).
+  le site de la Ville (Internet, DNS, pare-feu). « Copie locale » veut dire la même chose, mais
+  l'intégration continue avec les dernières données lues.
 - **Les collectes de déchets ou d'encombrants sont indisponibles** : le secteur n'est pas choisi.
   Le choisir dans les options.
 - **Une source en particulier ne se met pas à jour** : regarder son capteur « Résultat de la lecture »

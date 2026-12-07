@@ -107,7 +107,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "code_http": {
@@ -156,7 +157,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "derniere_lecture_alertes": {
@@ -169,7 +171,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "derniere_lecture_nouvelles": {
@@ -182,7 +185,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "derniere_lecture_patinoires": {
@@ -195,7 +199,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "prochain_versement_taxes": {
@@ -211,7 +216,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "plage_etat": {
@@ -237,7 +243,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "derniere_lecture_categories": {
@@ -250,7 +257,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "derniere_lecture_ecoparc": {
@@ -263,7 +271,8 @@
           "aucun_avis": "mdi:check-circle-outline",
           "injoignable": "mdi:web-off",
           "erreur_http": "mdi:alert-circle",
-          "reponse_illisible": "mdi:file-question"
+          "reponse_illisible": "mdi:file-question",
+          "cache": "mdi:database-clock"
         }
       },
       "ecoparc_prochaine_ouverture": {

@@ -363,7 +363,8 @@
           "aucun_avis": "OK, no notice",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -554,7 +555,8 @@
           "aucun_avis": "OK, nothing published",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -578,7 +580,8 @@
           "aucun_avis": "OK, nothing published",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -602,7 +605,8 @@
           "aucun_avis": "OK, nothing published",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -626,7 +630,8 @@
           "aucun_avis": "OK, nothing published",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -667,7 +672,8 @@
           "aucun_avis": "OK, nothing published",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -772,7 +778,8 @@
           "aucun_avis": "OK, nothing published",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -796,7 +803,8 @@
           "aucun_avis": "OK, nothing published",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -820,7 +828,8 @@
           "aucun_avis": "OK, nothing published",
           "injoignable": "Site unreachable",
           "erreur_http": "HTTP error",
-          "reponse_illisible": "Unreadable answer"
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
         },
         "state_attributes": {
           "erreur": {
@@ -1035,6 +1044,10 @@
     "secteur_inconnu": {
       "title": "Collection sector unknown",
       "description": "The collection sector could not be found from your home address. Garbage and bulky items entities stay unavailable until you choose East or West in the integration options."
+    },
+    "cache_ancien": {
+      "title": "City data is out of date",
+      "description": "The \"{source}\" source has not been read since {date}. The integration is using its local copy from that date. Check Home Assistant's Internet connection and the city's website."
     }
   },
   "options": {

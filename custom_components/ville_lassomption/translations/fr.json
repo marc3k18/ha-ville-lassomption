@@ -363,7 +363,8 @@
           "aucun_avis": "OK, aucun avis",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -554,7 +555,8 @@
           "aucun_avis": "OK, rien de publié",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -578,7 +580,8 @@
           "aucun_avis": "OK, rien de publié",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -602,7 +605,8 @@
           "aucun_avis": "OK, rien de publié",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -626,7 +630,8 @@
           "aucun_avis": "OK, rien de publié",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -667,7 +672,8 @@
           "aucun_avis": "OK, rien de publié",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -772,7 +778,8 @@
           "aucun_avis": "OK, rien de publié",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -796,7 +803,8 @@
           "aucun_avis": "OK, rien de publié",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -820,7 +828,8 @@
           "aucun_avis": "OK, rien de publié",
           "injoignable": "Site injoignable",
           "erreur_http": "Erreur HTTP",
-          "reponse_illisible": "Réponse illisible"
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
         },
         "state_attributes": {
           "erreur": {
@@ -1035,6 +1044,10 @@
     "secteur_inconnu": {
       "title": "Secteur de collecte inconnu",
       "description": "Le secteur de collecte n'a pas pu être trouvé à partir de l'adresse de la maison. Les entités des déchets et des encombrants restent indisponibles tant que vous ne choisissez pas Est ou Ouest dans les options de l'intégration."
+    },
+    "cache_ancien": {
+      "title": "Données de la Ville pas à jour",
+      "description": "La source « {source} » n'a pas pu être lue depuis le {date}. L'intégration se sert de la copie locale de cette date. Vérifiez la connexion Internet de Home Assistant et le site de la Ville."
     }
   },
   "options": {
