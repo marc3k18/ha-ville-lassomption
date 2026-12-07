@@ -27,16 +27,21 @@ def device_info(entry: VilleLAssomptionConfigEntry, device: str | None) -> Devic
     )
 
 
+def main_device_fields(entry: VilleLAssomptionConfigEntry) -> dict[str, Any]:
+    """Les champs de l'appareil technique Ville de L'Assomption."""
+    return {
+        "manufacturer": NAME,
+        "entry_type": DeviceEntryType.SERVICE,
+        "configuration_url": BASE_URL,
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "name": NAME,
+        "model": "Site web",
+    }
+
+
 def main_device_info(entry: VilleLAssomptionConfigEntry) -> DeviceInfo:
     """L'appareil technique Ville de L'Assomption."""
-    return DeviceInfo(
-        manufacturer=NAME,
-        entry_type=DeviceEntryType.SERVICE,
-        configuration_url=BASE_URL,
-        identifiers={(DOMAIN, entry.entry_id)},
-        name=NAME,
-        model="Site web",
-    )
+    return DeviceInfo(**main_device_fields(entry))
 
 
 def _describe(
@@ -69,9 +74,15 @@ class VilleLAssomptionStaticEntity(Entity):
     _attr_has_entity_name = True
     _attr_should_poll = False
 
-    def __init__(self, entry: VilleLAssomptionConfigEntry, key: str, device: str | None) -> None:
+    def __init__(
+        self,
+        entry: VilleLAssomptionConfigEntry,
+        key: str,
+        device: str | None,
+        translation_key: str | None = None,
+    ) -> None:
         """Prépare l'entité."""
-        _describe(self, entry, key, key, device)
+        _describe(self, entry, key, translation_key or key, device)
 
 
 class VilleLAssomptionDiagnosticEntity[C: SourceCoordinator[Any]](VilleLAssomptionEntity[C]):

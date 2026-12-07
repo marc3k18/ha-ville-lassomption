@@ -20,7 +20,6 @@ from custom_components.ville_lassomption.const import (
     CONF_SECTOR,
     CONF_WATER_METER,
     CONF_WATERING,
-    CONF_WATERING_SYSTEM,
     DOMAIN,
 )
 
@@ -79,13 +78,14 @@ async def test_watering_off_season(
     entry = make_entry(**{**ALL_OFF, CONF_WATERING: True})
     await setup(hass, entry)
 
-    now = state(hass, entry, "binary_sensor", "arrosage_permis_maintenant")
+    now = state(hass, entry, "binary_sensor", "arrosage_boyau_permis_maintenant")
     assert now.state == STATE_OFF
     assert now.attributes["pourquoi"].startswith("Hors saison")
     assert now.attributes["numero_civique"] == "pair"
-    assert state(hass, entry, "binary_sensor", "arrosage_permis_aujourd_hui").state == STATE_OFF
-    assert state(hass, entry, "sensor", "prochaine_periode_arrosage").state == "2027-05-02T10:00:00+00:00"
-    calendar = entity_id(hass, entry, "calendar", "calendrier_arrosage")
+    assert state(hass, entry, "binary_sensor", "arrosage_boyau_permis_aujourd_hui").state == STATE_OFF
+    next_period = state(hass, entry, "sensor", "arrosage_boyau_prochaine_periode")
+    assert next_period.state == "2027-05-02T10:00:00+00:00"
+    calendar = entity_id(hass, entry, "calendar", "arrosage_boyau_calendrier")
     found = await events(hass, calendar, "2027-05-01T00:00:00-04:00", "2027-05-03T00:00:00-04:00")
     assert [event["start"] for event in found] == ["2027-05-02T06:00:00-04:00", "2027-05-02T19:00:00-04:00"]
 
@@ -97,22 +97,31 @@ async def test_watering_in_season(
     entry = make_entry(**{**ALL_OFF, CONF_WATERING: True, CONF_CIVIC_PARITY: "pair"})
     await setup(hass, entry)
 
-    now = state(hass, entry, "binary_sensor", "arrosage_permis_maintenant")
+    now = state(hass, entry, "binary_sensor", "arrosage_boyau_permis_maintenant")
     assert now.state == STATE_ON
     assert now.attributes["pourquoi"] == "Arrosage permis jusqu'à 22 h."
-    assert state(hass, entry, "binary_sensor", "arrosage_permis_aujourd_hui").state == STATE_ON
-    calendar = state(hass, entry, "calendar", "calendrier_arrosage")
+    assert state(hass, entry, "binary_sensor", "arrosage_boyau_permis_aujourd_hui").state == STATE_ON
+    calendar = state(hass, entry, "calendar", "arrosage_boyau_calendrier")
     assert calendar.state == STATE_ON
 
     # À 22 h, la période finit.
     await tick(hass, freezer, timedelta(hours=2, seconds=1))
-    now = state(hass, entry, "binary_sensor", "arrosage_permis_maintenant")
+    now = state(hass, entry, "binary_sensor", "arrosage_boyau_permis_maintenant")
     assert now.state == STATE_OFF
     assert "hors des heures permises" in now.attributes["pourquoi"]
+    # Les gicleurs, eux, arrosent de 22 h à minuit.
+    sprinklers = state(hass, entry, "binary_sensor", "arrosage_gicleurs_permis_maintenant")
+    assert sprinklers.state == STATE_ON
+    assert sprinklers.attributes["pourquoi"] == "Arrosage permis jusqu'à minuit."
+    assert state(hass, entry, "calendar", "arrosage_gicleurs_calendrier").state == STATE_ON
+    devices = dr.async_get(hass)
+    for system in ("boyau", "gicleurs"):
+        identifier = (DOMAIN, f"{entry.entry_id}_arrosage_{system}")
+        assert devices.async_get_device_by_identifier(identifier, entry.entry_id) is not None
 
     # Le lendemain (jour impair) : pas un jour d'arrosage.
     await tick(hass, freezer, timedelta(hours=3))
-    today = state(hass, entry, "binary_sensor", "arrosage_permis_aujourd_hui")
+    today = state(hass, entry, "binary_sensor", "arrosage_boyau_permis_aujourd_hui")
     assert today.state == STATE_OFF
     assert today.attributes["pourquoi"].startswith("Jour impair")
 
@@ -127,16 +136,17 @@ async def test_watering_ban_from_news(
         ),
         OK,
     )
-    entry = make_entry(
-        **{**ALL_OFF, CONF_WATERING: True, CONF_WATERING_SYSTEM: "gicleurs", "nouvelles": True}
-    )
+    entry = make_entry(**{**ALL_OFF, CONF_WATERING: True, "nouvelles": True})
     await setup(hass, entry)
 
-    now = state(hass, entry, "binary_sensor", "arrosage_permis_maintenant")
+    now = state(hass, entry, "binary_sensor", "arrosage_boyau_permis_maintenant")
     assert now.state == STATE_OFF
     assert now.attributes["pourquoi"].startswith("Interdiction temporaire")
-    assert now.attributes["systeme"] == "gicleurs"
-    assert state(hass, entry, "binary_sensor", "arrosage_permis_aujourd_hui").state == STATE_OFF
+    assert now.attributes["systeme"] == "boyau"
+    sprinklers = state(hass, entry, "binary_sensor", "arrosage_gicleurs_permis_maintenant")
+    assert sprinklers.state == STATE_OFF
+    assert sprinklers.attributes["pourquoi"].startswith("Interdiction temporaire")
+    assert state(hass, entry, "binary_sensor", "arrosage_boyau_permis_aujourd_hui").state == STATE_OFF
     summary = state(hass, entry, "sensor", "resume_du_jour")
     assert "Arrosage interdit" in summary.attributes["texte"]
 
@@ -151,11 +161,11 @@ async def test_old_news_is_not_a_ban(
     )
     entry = make_entry(**{**ALL_OFF, CONF_WATERING: True, "nouvelles": True})
     await setup(hass, entry)
-    assert state(hass, entry, "binary_sensor", "arrosage_permis_maintenant").state == STATE_ON
+    assert state(hass, entry, "binary_sensor", "arrosage_boyau_permis_maintenant").state == STATE_ON
     summary = state(hass, entry, "sensor", "resume_du_jour")
     assert (
-        "Arrosage des pelouses permis aujourd'hui de 6 h à 8 h et de 19 h à 22 h."
-        in summary.attributes["lignes"]
+        "Arrosage des pelouses permis aujourd'hui : au boyau de 6 h à 8 h et de 19 h à 22 h, "
+        "par gicleurs de 6 h à 8 h et de 22 h à minuit." in summary.attributes["lignes"]
     )
 
 

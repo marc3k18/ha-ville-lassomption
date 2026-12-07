@@ -54,7 +54,8 @@ async def async_setup_entry(
     if data.beach is not None:
         entities.append(BeachSupervisedBinarySensor(data.beach))
     if data.watering is not None:
-        entities += [WateringNowBinarySensor(entry), WateringTodayBinarySensor(entry)]
+        for system in data.watering:
+            entities += [WateringNowBinarySensor(entry, system), WateringTodayBinarySensor(entry, system)]
     if data.ecoparc is not None:
         entities.append(EcoparcOpenBinarySensor(data.ecoparc))
     async_add_entities(entities)

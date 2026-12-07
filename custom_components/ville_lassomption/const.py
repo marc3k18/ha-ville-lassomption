@@ -65,7 +65,6 @@ LIBRARY_CATEGORIES = {
 CONF_SECTOR = "secteur"
 CONF_RADIUS = "rayon"
 CONF_CIVIC_PARITY = "numero_civique"
-CONF_WATERING_SYSTEM = "systeme_arrosage"
 PARITY_EVEN = "pair"
 PARITY_ODD = "impair"
 PARITIES = [PARITY_EVEN, PARITY_ODD]
@@ -146,7 +145,8 @@ DEVICE_TAXES = "taxes"
 DEVICE_DOG_LICENCE = "licence_chien"
 DEVICE_BEACH = "plage"
 DEVICE_LIBRARY = "bibliotheque"
-DEVICE_WATERING = "arrosage"
+# Un appareil par système d'arrosage (boyau, gicleurs).
+DEVICE_WATERING = "arrosage_{system}"
 DEVICE_ECOPARC = "ecoparc"
 DEVICE_WATER_METER = "compteur_eau"
 DEVICE_COLLECTION = "collecte_{kind}"

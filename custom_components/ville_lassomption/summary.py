@@ -20,7 +20,7 @@ from .city import (
     in_watering_season,
     water_meter_events,
 )
-from .const import CONF_DOG_LICENCE, CONF_WATER_METER
+from .const import CONF_DOG_LICENCE, CONF_WATER_METER, SYSTEM_HOSE, SYSTEM_SPRINKLER
 from .coordinator import VilleLAssomptionData, french_time
 
 GREETING = "Bonjour! Voici les nouvelles municipales pour aujourd'hui :"
@@ -112,13 +112,16 @@ def _taxes(data: VilleLAssomptionData, today: date) -> list[str]:
 
 
 def _watering(data: VilleLAssomptionData, now: datetime, today: date) -> list[str]:
-    rule = data.watering
-    if rule is None or not in_watering_season(today):
+    if data.watering is None or not in_watering_season(today):
         return []
-    if (ban := rule.ban()) is not None:
+    hose, sprinklers = data.watering[SYSTEM_HOSE], data.watering[SYSTEM_SPRINKLER]
+    if (ban := hose.ban()) is not None:
         return [f"Arrosage interdit : {ban[:120]}"]
-    if rule.is_watering_day(today):
-        return [f"Arrosage des pelouses permis aujourd'hui {rule.hours_text()}."]
+    if hose.is_watering_day(today):
+        return [
+            f"Arrosage des pelouses permis aujourd'hui : au boyau {hose.hours_text()}, "
+            f"par gicleurs {sprinklers.hours_text()}."
+        ]
     return ["Pas d'arrosage des pelouses aujourd'hui."]
 
 

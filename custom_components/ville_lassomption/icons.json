@@ -266,9 +266,6 @@
           "reponse_illisible": "mdi:file-question"
         }
       },
-      "prochaine_periode_arrosage": {
-        "default": "mdi:sprinkler-variant"
-      },
       "ecoparc_prochaine_ouverture": {
         "default": "mdi:store-clock"
       },
@@ -277,6 +274,9 @@
       },
       "compteur_eau_prochaine_etape": {
         "default": "mdi:gauge"
+      },
+      "arrosage_prochaine_periode": {
+        "default": "mdi:sprinkler-variant"
       }
     },
     "button": {
@@ -339,14 +339,14 @@
       "calendrier_biblio_expositions": {
         "default": "mdi:bookshelf"
       },
-      "calendrier_arrosage": {
-        "default": "mdi:sprinkler-variant"
-      },
       "calendrier_ecoparc": {
         "default": "mdi:recycle"
       },
       "calendrier_compteur_eau": {
         "default": "mdi:gauge"
+      },
+      "arrosage_calendrier": {
+        "default": "mdi:sprinkler-variant"
       }
     },
     "event": {
