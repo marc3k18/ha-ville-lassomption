@@ -1,0 +1,504 @@
+"""Logique pure : calendrier et collectes, nouvelles, alertes Info-Travaux et patinoires.
+
+Ce module n'importe pas Home Assistant, pour pouvoir le tester seul.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, tzinfo
+import html
+import math
+import re
+from typing import Any
+from urllib.parse import urljoin
+
+from .parser import MONTH_NAMES, MONTHS, normalize
+
+SECTOR_EAST = "est"
+SECTOR_WEST = "ouest"
+
+KIND_GARBAGE = "dechets"
+KIND_RECYCLING = "recyclage"
+KIND_ORGANIC = "organiques"
+KIND_BULKY = "encombrants"
+KIND_YARD = "gazon_feuilles"
+KIND_COUNCIL = "conseil"
+KIND_ACTIVITY = "activites"
+COLLECTION_KINDS = (KIND_GARBAGE, KIND_RECYCLING, KIND_ORGANIC, KIND_BULKY, KIND_YARD)
+CALENDAR_KINDS = (*COLLECTION_KINDS, KIND_COUNCIL, KIND_ACTIVITY)
+# Collectes faites par secteur : sans secteur connu, on ne peut rien dire.
+SECTOR_KINDS = (KIND_GARBAGE, KIND_BULKY)
+
+WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
+
+def clean_text(value: str) -> str:
+    """Enlève balises et entités, et ramène les espaces à un seul."""
+    value = html.unescape(re.sub(r"<[^>]+>", " ", value)).replace("\xa0", " ")
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def html_to_text(value: str) -> str:
+    """Texte lisible d'un bout de HTML : un paragraphe par ligne."""
+    value = re.sub(r"(?i)<br\s*/?>|</(?:div|p|li|h\d)>", "\n", value)
+    value = html.unescape(re.sub(r"<[^>]+>", "", value)).replace("\xa0", " ")
+    lines = [re.sub(r"[ \t\r\f\v]+", " ", line).strip() for line in value.split("\n")]
+    text = "\n".join(lines)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def french_date(day: date) -> str:
+    """Ex. : « mardi 8 décembre 2026 »."""
+    number = "1er" if day.day == 1 else str(day.day)
+    return f"{WEEKDAYS[day.weekday()]} {number} {MONTH_NAMES[day.month - 1]} {day.year}"
+
+
+def french_datetime(moment: datetime, tz: tzinfo) -> str:
+    """Ex. : « 2 décembre 2026 à 18 h 00 »."""
+    local = moment.astimezone(tz)
+    number = "1er" if local.day == 1 else str(local.day)
+    return f"{number} {MONTH_NAMES[local.month - 1]} {local.year} à {local.hour} h {local.minute:02d}"
+
+
+# Calendrier de la Ville.
+
+
+@dataclass(frozen=True)
+class CityEvent:
+    """Une case du calendrier de la Ville."""
+
+    day: date
+    title: str
+    url: str | None
+    kind: str
+    sector: str | None = None
+
+    def applies_to(self, sector: str | None) -> bool:
+        """Vrai si l'événement touche ce secteur (ou tous les secteurs)."""
+        return self.sector is None or self.sector == sector
+
+
+def classify(title: str) -> tuple[str, str | None]:
+    """Type d'événement et secteur visé, d'après le titre."""
+    text = normalize(title)
+    sector = None
+    if "SECTEUR EST" in text:
+        sector = SECTOR_EAST
+    elif "SECTEUR OUEST" in text:
+        sector = SECTOR_WEST
+    if "COLLECTE" in text:
+        for words, kind in (
+            (("GAZON", "FEUILLE"), KIND_YARD),
+            (("ENCOMBRANT",), KIND_BULKY),
+            (("DECHET", "ORDURE"), KIND_GARBAGE),
+            (("RECYCL",), KIND_RECYCLING),
+            (("ORGANIQUE", "COMPOST"), KIND_ORGANIC),
+        ):
+            if any(word in text for word in words):
+                return kind, sector
+    if "SEANCE" in text and "CONSEIL" in text:
+        return KIND_COUNCIL, None
+    return KIND_ACTIVITY, None
+
+
+_BOX_RE = re.compile(
+    r"<span>\s*(\d{1,2})\s*</span>(?:&nbsp;|\s)*([^<]*?)\s*</h2>.*?"
+    r"<h5>\s*<a[^>]*?href=\"([^\"]*)\"[^>]*>(.*?)</a>",
+    re.S,
+)
+
+
+def parse_calendar(page: str, year: int, month: int) -> list[CityEvent]:
+    """Événements d'une page mensuelle du calendrier (calendrier/MM-AAAA/)."""
+    if "wrap-calendar" not in page:
+        raise ValueError("La page du calendrier n'a pas la liste des événements")
+    events: list[CityEvent] = []
+    for box in page.split('class="calendarbox"')[1:]:
+        match = _BOX_RE.search(box)
+        if match is None:
+            continue
+        box_month = MONTHS.get(normalize(match[2]), month)
+        box_year = year
+        if box_month - month > 6:
+            box_year -= 1
+        elif month - box_month > 6:
+            box_year += 1
+        try:
+            day = date(box_year, box_month, int(match[1]))
+        except ValueError:
+            continue
+        title = clean_text(match[4])
+        url = html.unescape(match[3]).rstrip("?") or None
+        kind, sector = classify(title)
+        events.append(CityEvent(day, title, url, kind, sector))
+    return events
+
+
+# Nouvelles.
+
+
+@dataclass(frozen=True)
+class NewsItem:
+    """La dernière nouvelle publiée par la Ville."""
+
+    title: str
+    text: str
+    published: date | None
+    url: str | None
+
+
+_NEWS_DATE_RE = re.compile(r"(\d{1,2})(?:ER)?\s+([^\s\d]+)\s+(\d{4})")
+
+
+def parse_french_date(value: str) -> date | None:
+    """Ex. : « Mercredi, 2 decembre 2026 »."""
+    match = _NEWS_DATE_RE.search(normalize(value))
+    if match is None or match[2] not in MONTHS:
+        return None
+    try:
+        return date(int(match[3]), MONTHS[match[2]], int(match[1]))
+    except ValueError:
+        return None
+
+
+def parse_news(page: str, base_url: str) -> NewsItem:
+    """La nouvelle affichée en détail sur la page des nouvelles (la plus récente)."""
+    section = re.search(r'<section class="newsdetails">(.*?)</section>', page, re.S)
+    title = section and re.search(r"<h3[^>]*>(.*?)</h3>", section[1], re.S)
+    if section is None or title is None:
+        raise ValueError("La page des nouvelles n'a pas de nouvelle en détail")
+    body = section[1][title.end() :]
+    published = None
+    when = re.search(r'<span class="date-news[^"]*"[^>]*>(.*?)</span>', body, re.S)
+    if when is not None:
+        published = parse_french_date(clean_text(when[1]))
+        body = body[when.end() :]
+    body = re.split(r'<a class="facebook"|<div class="clearfix">', body)[0]
+    title_text = clean_text(title[1])
+    url = None
+    for link, name in re.findall(r'<h3>\s*<a href="([^"]+)">(.*?)</a>\s*</h3>', page, re.S):
+        if clean_text(name) == title_text:
+            url = urljoin(base_url, html.unescape(link))
+            break
+    return NewsItem(title_text, html_to_text(body), published, url)
+
+
+# Alertes de la carte Info-Travaux.
+
+TYPE_URGENT = "Travaux en urgence"
+TYPE_PLANNED = "Travaux planifiés"
+TYPE_PARTNERS = "Organismes publics et privés"
+TYPE_EVENTS = "Événements"
+TYPE_BOIL_ON = "Ébullition préventive en vigueur"
+TYPE_BOIL_OFF = "Ébullition préventive terminée"
+
+ALERT_FIELDS = (
+    "globalid",
+    "type_de_travaux",
+    "liste_des_travaux_durgence",
+    "liste_des_travaux_planifi_s",
+    "liste_travaux_organismes_public",
+    "adresses_vis_es",
+    "lev_e_davis_d_bullition",
+    "emplacement_des_travaux",
+    "rue_1",
+    "rue_2",
+    "adresse",
+    "adresse_approximative",
+    "entrave_la_circulation",
+    "d_tour_de_la_circulation",
+    "fermeture_partielle",
+    "d_but_des_travaux",
+    "fin_des_travaux",
+    "informations_suppl_mentaires",
+    "CreationDate",
+)
+
+# Codes de la carte dont le libellé affiché est différent.
+NATURE_NAMES = {
+    "Aménagement du réseau cyclable": "Aménagement du réseau cyclable et piétonnier",
+    "Entretien du réseau de distribution": "Entretien du réseau électrique (Hydro-Québec)",
+    "Travaux sur le réseau d'utilité publique": "Travaux sur le réseau d'utilités publiques",
+}
+DEFAULT_LABELS = {
+    TYPE_URGENT: "Travaux en urgence",
+    TYPE_PLANNED: "Travaux planifiés",
+    TYPE_PARTNERS: "Travaux d'un organisme public ou privé",
+    TYPE_EVENTS: "Événement",
+    TYPE_BOIL_ON: "Avis d'ébullition préventive",
+    TYPE_BOIL_OFF: "Fin de l'avis d'ébullition",
+}
+
+
+@dataclass(frozen=True)
+class Alert:
+    """Une fiche de la carte Info-Travaux."""
+
+    uid: str
+    kind: str
+    nature: str | None
+    title: str
+    text: str
+    start: datetime | None
+    end: datetime | None
+    lifted: datetime | None
+    created: datetime | None
+    distance_m: int | None
+    in_zone: bool
+
+    @property
+    def is_boil_notice(self) -> bool:
+        """Vrai pour un avis d'ébullition en vigueur."""
+        return self.kind == TYPE_BOIL_ON
+
+    def is_active(self, now: datetime) -> bool:
+        """Vrai tant que l'alerte n'est ni terminée ni levée."""
+        if self.kind == TYPE_BOIL_OFF:
+            return False
+        return all(moment is None or moment > now for moment in (self.end, self.lifted))
+
+    def is_near(self, radius: float) -> bool:
+        """Vrai si la maison est dans la zone touchée ou à moins de « radius » mètres."""
+        return self.in_zone or (self.distance_m is not None and self.distance_m <= radius)
+
+    def as_dict(self, radius: float) -> dict[str, Any]:
+        """Pour les attributs des entités et l'événement."""
+        return {
+            "titre": self.title,
+            "texte": self.text,
+            "type": self.kind,
+            "debut": self.start.isoformat() if self.start else None,
+            "fin": self.end.isoformat() if self.end else None,
+            "distance_m": self.distance_m,
+            "pres_de_chez_moi": self.is_near(radius),
+        }
+
+
+def _moment(value: Any) -> datetime | None:
+    """Date ArcGIS (millisecondes depuis 1970, UTC)."""
+    if not isinstance(value, int | float):
+        return None
+    return datetime.fromtimestamp(value / 1000, UTC)
+
+
+def _features(data: Any) -> list[dict[str, Any]]:
+    """Les fiches d'une réponse ArcGIS, ou ValueError si la réponse est inattendue."""
+    if not isinstance(data, dict):
+        raise ValueError("Réponse ArcGIS inattendue")
+    if "error" in data:
+        error = data["error"]
+        message = error.get("message") if isinstance(error, dict) else error
+        raise ValueError(f"Erreur ArcGIS : {message}")
+    features = data.get("features")
+    if not isinstance(features, list):
+        raise ValueError("Réponse ArcGIS sans fiches")
+    return [feature for feature in features if isinstance(feature, dict)]
+
+
+def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Distance en mètres entre deux points (formule de haversine)."""
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = phi2 - phi1
+    dlambda = math.radians(lon2 - lon1)
+    value = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(value))
+
+
+def point_in_rings(lat: float, lon: float, rings: list[list[list[float]]]) -> bool:
+    """Vrai si le point est dans le polygone (anneaux ArcGIS en x = longitude, y = latitude)."""
+    inside = False
+    for ring in rings:
+        for (x1, y1, *_), (x2, y2, *_) in zip(ring, ring[1:] + ring[:1], strict=True):
+            if (y1 > lat) != (y2 > lat) and lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
+                inside = not inside
+    return inside
+
+
+def _place(attrs: dict[str, Any]) -> str | None:
+    """Où ça se passe, en une ligne."""
+    for key in ("adresse", "adresse_approximative"):
+        if attrs.get(key):
+            return str(attrs[key]).strip()
+    streets = [str(attrs[key]).strip() for key in ("rue_1", "rue_2") if attrs.get(key)]
+    if streets:
+        return " et ".join(streets)
+    if attrs.get("adresses_vis_es"):
+        return str(attrs["adresses_vis_es"]).strip().splitlines()[0]
+    return None
+
+
+def _alert_text(attrs: dict[str, Any], kind: str, nature: str | None, tz: tzinfo) -> str:
+    """Le texte complet de l'alerte, une information par ligne."""
+    lines = [kind]
+    if nature:
+        lines.append(f"Nature : {nature}")
+    place = _place(attrs)
+    if place:
+        lines.append(f"Lieu : {place}")
+    if attrs.get("adresses_vis_es"):
+        lines.append(f"Adresses visées : {str(attrs['adresses_vis_es']).strip()}")
+    for key, label in (("d_but_des_travaux", "Début"), ("fin_des_travaux", "Fin")):
+        moment = _moment(attrs.get(key))
+        if moment:
+            lines.append(f"{label} : {french_datetime(moment, tz)}")
+    traffic = attrs.get("entrave_la_circulation")
+    if traffic:
+        partial = attrs.get("fermeture_partielle")
+        detail = f" ({str(partial).replace('_', ' ').lower()})" if partial else ""
+        lines.append(f"Circulation : {traffic}{detail}")
+    if attrs.get("d_tour_de_la_circulation"):
+        lines.append(f"Détour : {str(attrs['d_tour_de_la_circulation']).strip()}")
+    lifted = _moment(attrs.get("lev_e_davis_d_bullition"))
+    if lifted:
+        lines.append(f"Levée de l'avis : {french_datetime(lifted, tz)}")
+    if attrs.get("informations_suppl_mentaires"):
+        lines.append(str(attrs["informations_suppl_mentaires"]).strip())
+    return "\n".join(lines)
+
+
+def parse_alerts(points: Any, zones: Any, home: tuple[float, float] | None, tz: tzinfo) -> list[Alert]:
+    """Les fiches de la carte Info-Travaux, de la plus récente à la plus ancienne."""
+    rings_by_alert: dict[str, list[list[list[float]]]] = {}
+    for feature in _features(zones):
+        parent = (feature.get("attributes") or {}).get("parentglobalid")
+        rings = (feature.get("geometry") or {}).get("rings")
+        if parent and rings:
+            rings_by_alert.setdefault(str(parent).lower(), []).extend(rings)
+
+    alerts: list[Alert] = []
+    for feature in _features(points):
+        attrs = feature.get("attributes") or {}
+        uid = str(attrs.get("globalid") or "").lower()
+        if not uid:
+            continue
+        kind = str(attrs.get("type_de_travaux") or TYPE_URGENT)
+        nature = next(
+            (
+                NATURE_NAMES.get(attrs[key], attrs[key])
+                for key in (
+                    "liste_des_travaux_durgence",
+                    "liste_des_travaux_planifi_s",
+                    "liste_travaux_organismes_public",
+                )
+                if attrs.get(key)
+            ),
+            None,
+        )
+        label = nature if nature and kind in (TYPE_URGENT, TYPE_PLANNED, TYPE_PARTNERS) else None
+        label = label or DEFAULT_LABELS.get(kind, kind)
+        place = _place(attrs)
+        title = f"{label} : {place}" if place else label
+
+        distance = None
+        in_zone = False
+        geometry = feature.get("geometry") or {}
+        if home is not None:
+            if isinstance(geometry.get("x"), int | float) and isinstance(geometry.get("y"), int | float):
+                distance = round(distance_m(home[0], home[1], geometry["y"], geometry["x"]))
+            in_zone = point_in_rings(home[0], home[1], rings_by_alert.get(uid, []))
+
+        alerts.append(
+            Alert(
+                uid=uid,
+                kind=kind,
+                nature=nature,
+                title=title,
+                text=_alert_text(attrs, kind, nature, tz),
+                start=_moment(attrs.get("d_but_des_travaux")),
+                end=_moment(attrs.get("fin_des_travaux")),
+                lifted=_moment(attrs.get("lev_e_davis_d_bullition")),
+                created=_moment(attrs.get("CreationDate")),
+                distance_m=distance,
+                in_zone=in_zone,
+            )
+        )
+    alerts.sort(key=lambda alert: alert.created or datetime.min.replace(tzinfo=UTC), reverse=True)
+    return alerts
+
+
+def sector_found(data: Any) -> bool:
+    """Vrai si la requête « ce point est-il dans ce secteur » a trouvé un polygone."""
+    return bool(_features(data))
+
+
+# Patinoires extérieures.
+
+RINK_OPEN = "ouverte"
+RINK_CLOSED = "fermee"
+RINK_PASSABLE = "ouverte_passable"
+RINK_CONDITIONS = [RINK_OPEN, RINK_CLOSED, RINK_PASSABLE]
+
+
+@dataclass(frozen=True)
+class Rink:
+    """Une patinoire extérieure."""
+
+    key: str
+    name: str
+    condition: str | None
+    ice: str | None
+    address: str | None
+    sheets: str | None
+    skating_hours: str | None
+    hockey_hours: str | None
+    comments: str | None
+
+
+def _condition(value: Any) -> str | None:
+    text = normalize(str(value or ""))
+    if not text:
+        return None
+    if text.startswith("FERM"):
+        return RINK_CLOSED
+    if "PASSABLE" in text:
+        return RINK_PASSABLE
+    if text.startswith("OUVERT"):
+        return RINK_OPEN
+    return None
+
+
+def parse_rinks(layers: dict[int, Any]) -> list[Rink]:
+    """Les patinoires de chaque couche de la carte, avec un nom unique pour chacune."""
+    found: list[tuple[str, str, dict[str, Any]]] = []
+    for layer, data in sorted(layers.items()):
+        for feature in _features(data):
+            attrs = feature.get("attributes") or {}
+            park = str(attrs.get("Parc") or "").strip()
+            if not park or attrs.get("OBJECTID") is None:
+                continue
+            found.append((f"{layer}_{attrs['OBJECTID']}", park, attrs))
+
+    rinks: list[Rink] = []
+    for key, park, attrs in found:
+        same_park = [item for item in found if item[1] == park]
+        name = park
+        if len(same_park) > 1:
+            comments = str(attrs.get("Commentaires") or "").split(" - ")[0].strip()
+            others = [str(item[2].get("Commentaires") or "").split(" - ")[0].strip() for item in same_park]
+            if comments and others.count(comments) == 1:
+                name = f"{park} ({comments.lower()})"
+            else:
+                name = f"{park} {[item[0] for item in same_park].index(key) + 1}"
+
+        def text(*fields: str, values: dict[str, Any] = attrs) -> str | None:
+            for field in fields:
+                value = values.get(field)
+                if value not in (None, ""):
+                    return str(value).strip()
+            return None
+
+        rinks.append(
+            Rink(
+                key=key,
+                name=name,
+                condition=_condition(attrs.get("Condition")),
+                ice=text("Etat"),
+                address=text("Adresse"),
+                sheets=text("Nbglace"),
+                skating_hours=text("Horaire", "Horaire_patin"),
+                hockey_hours=text("Horaire_hockey"),
+                comments=text("Commentaires"),
+            )
+        )
+    return rinks
