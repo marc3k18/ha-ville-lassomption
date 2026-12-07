@@ -125,13 +125,28 @@ RESULT_NO_NOTICE = "aucun_avis"
 RESULT_UNREACHABLE = "injoignable"
 RESULT_HTTP_ERROR = "erreur_http"
 RESULT_BAD_ANSWER = "reponse_illisible"
-RESULTS = [RESULT_OK, RESULT_NO_NOTICE, RESULT_UNREACHABLE, RESULT_HTTP_ERROR, RESULT_BAD_ANSWER]
+RESULT_CACHE = "cache"
+RESULTS = [
+    RESULT_OK,
+    RESULT_NO_NOTICE,
+    RESULT_UNREACHABLE,
+    RESULT_HTTP_ERROR,
+    RESULT_BAD_ANSWER,
+    RESULT_CACHE,
+]
+
+# Copie locale : délai d'écriture regroupée, âge maximal d'un avis de stationnement repris
+# de la copie, et âge à partir duquel une réparation signale une copie trop vieille.
+CACHE_SAVE_DELAY = 30
+CACHE_NOTICE_MAX_AGE = timedelta(hours=12)
+CACHE_STALE_AFTER = timedelta(days=2)
 
 # Taille maximale de la réponse brute gardée pour les diagnostics.
 RAW_MAX_LENGTH = 5000
 
 ISSUE_BAD_ANSWER = "reponse_illisible"
 ISSUE_NO_SECTOR = "secteur_inconnu"
+ISSUE_STALE_CACHE = "cache_ancien"
 
 EVENT_NEW_ALERT = "nouvelle_alerte"
 

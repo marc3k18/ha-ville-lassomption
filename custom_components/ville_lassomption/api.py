@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, replace
-from datetime import date, tzinfo
+from datetime import date, datetime, tzinfo
 import json
 import time
 from typing import Any
 
 import aiohttp
+from homeassistant.util import dt as dt_util
 
+from .cache import ResponseCache, cache_key
 from .city import (
     ALERT_FIELDS,
     Alert,
@@ -33,6 +35,7 @@ from .const import (
     ALERTS_URL,
     BASE_URL,
     BEACH_DATA_URL,
+    CACHE_NOTICE_MAX_AGE,
     CALENDAR_MAX_MONTHS,
     CALENDAR_URL,
     CATEGORY_MONTHS,
@@ -45,6 +48,7 @@ from .const import (
     RAW_MAX_LENGTH,
     REQUEST_TIMEOUT,
     RESULT_BAD_ANSWER,
+    RESULT_CACHE,
     RESULT_HTTP_ERROR,
     RESULT_NO_NOTICE,
     RESULT_OK,
@@ -68,6 +72,8 @@ class Reading:
     duration_ms: int | None = None
     error: str | None = None
     raw: str | None = None
+    # Heure de la copie locale utilisée quand le site n'a pas répondu.
+    cached_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -94,13 +100,24 @@ class _Timer:
     def __init__(self) -> None:
         self.start = time.monotonic()
         self.status: int | None = None
+        # Copie locale la plus vieille utilisée, et pourquoi le site n'a pas servi.
+        self.cached_at: datetime | None = None
+        self.cache_reason: str | None = None
 
     @property
     def elapsed(self) -> int:
         return round((time.monotonic() - self.start) * 1000)
 
     def reading(self, result: str, error: str | None = None, raw: str | None = None) -> Reading:
+        if self.cached_at is not None and result in {RESULT_OK, RESULT_NO_NOTICE, RESULT_CACHE}:
+            reason = self.cache_reason
+            return Reading(RESULT_CACHE, None, self.status, self.elapsed, reason, raw, self.cached_at)
         return Reading(result, None, self.status, self.elapsed, error, raw)
+
+    def used_cache(self, saved: datetime, reason: str | None) -> None:
+        if self.cached_at is None or saved < self.cached_at:
+            self.cached_at = saved
+        self.cache_reason = reason
 
     def bad_answer(self, err: Exception, raw: str | None = None) -> VilleLAssomptionError:
         return VilleLAssomptionError(self.reading(RESULT_BAD_ANSWER, str(err), raw))
@@ -115,9 +132,10 @@ def _add_months(day: date, months: int) -> date:
 class VilleLAssomptionClient:
     """Client du site web public de la Ville de L'Assomption."""
 
-    def __init__(self, session: aiohttp.ClientSession) -> None:
-        """Prépare le client."""
+    def __init__(self, session: aiohttp.ClientSession, cache: ResponseCache | None = None) -> None:
+        """Prépare le client. Avec une copie locale, une page injoignable est reprise de la copie."""
         self._session = session
+        self._cache = cache
 
     async def _fetch(
         self,
@@ -129,7 +147,30 @@ class VilleLAssomptionClient:
         data: dict[str, str] | None = None,
         headers: dict[str, str] | None = None,
     ) -> str:
-        """Une requête. Lève VilleLAssomptionError en cas d'échec."""
+        """Une requête. Si le site ne répond pas, la copie locale sert. Sinon VilleLAssomptionError."""
+        key = cache_key(method, url, params, data)
+        try:
+            body = await self._request(timer, method, url, params=params, data=data, headers=headers)
+        except VilleLAssomptionError as err:
+            saved = self._cache.get(key) if self._cache is not None else None
+            if saved is None:
+                raise
+            timer.used_cache(saved[1], err.reading.error)
+            return saved[0]
+        if self._cache is not None:
+            self._cache.put(key, body)
+        return body
+
+    async def _request(
+        self,
+        timer: _Timer,
+        method: str,
+        url: str,
+        *,
+        params: dict[str, str] | None,
+        data: dict[str, str] | None,
+        headers: dict[str, str] | None,
+    ) -> str:
         try:
             async with asyncio.timeout(REQUEST_TIMEOUT):
                 response = await self._session.request(method, url, params=params, data=data, headers=headers)
@@ -166,6 +207,11 @@ class VilleLAssomptionClient:
             notice = parse_response(body)
         except ValueError as err:
             raise timer.bad_answer(err, raw) from err
+        if timer.cached_at is not None:
+            # Un avis repris d'une vieille copie ne dit rien sur la nuit à venir : règle d'hiver.
+            if dt_util.utcnow() - timer.cached_at > CACHE_NOTICE_MAX_AGE:
+                notice = None
+            return replace(timer.reading(RESULT_CACHE, raw=raw), notice=notice)
         result = RESULT_OK if notice is not None else RESULT_NO_NOTICE
         return Reading(result, notice, timer.status, timer.elapsed, None, raw)
 

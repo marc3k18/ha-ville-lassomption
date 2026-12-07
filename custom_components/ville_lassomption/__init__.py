@@ -13,6 +13,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_change
 
 from .api import VilleLAssomptionClient, VilleLAssomptionError
+from .cache import ResponseCache
 from .city import COLLECTION_KINDS, KIND_ACTIVITY, KIND_COUNCIL
 from .const import (
     CITY_CATEGORIES,
@@ -138,7 +139,9 @@ def _remove_old_entities(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry
 async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> bool:
     """Mise en place à partir d'une entrée de configuration."""
     groups = enabled_groups(entry.options)
-    client = VilleLAssomptionClient(async_get_clientsession(hass))
+    cache = ResponseCache(hass, entry.entry_id)
+    await cache.async_load()
+    client = VilleLAssomptionClient(async_get_clientsession(hass), cache)
 
     parking = None
     if CONF_PARKING in groups:
@@ -218,3 +221,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
 async def async_unload_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> bool:
     """Retire une entrée de configuration."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> None:
+    """Entrée supprimée : efface sa copie locale."""
+    await ResponseCache(hass, entry.entry_id).async_remove()

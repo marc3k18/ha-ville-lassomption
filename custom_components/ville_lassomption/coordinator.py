@@ -34,6 +34,7 @@ from .city import (
 from .const import (
     ALERTS_INTERVAL,
     BEACH_INTERVAL,
+    CACHE_STALE_AFTER,
     CALENDAR_INTERVAL,
     CATEGORIES_INTERVAL,
     CONF_RADIUS,
@@ -42,8 +43,10 @@ from .const import (
     ECOPARC_INTERVAL,
     GROUP_DEFAULTS,
     ISSUE_BAD_ANSWER,
+    ISSUE_STALE_CACHE,
     NEWS_INTERVAL,
     RESULT_BAD_ANSWER,
+    RESULT_CACHE,
     RINKS_INTERVAL,
     SOURCE_ALERTS,
     SOURCE_BEACH,
@@ -118,9 +121,30 @@ class SourceCoordinator[T](DataUpdateCoordinator[T]):
                 translation_placeholders={"error": err.reading.error or ""},
             ) from err
         self.last_reading = reading
-        self.last_success = self.last_attempt
+        if reading.result != RESULT_CACHE:
+            self.last_success = self.last_attempt
+        self._check_cache_age(reading)
         self._after_reading(reading)
         return data
+
+    def _check_cache_age(self, reading: Reading) -> None:
+        """Réparation tant qu'une source vit sur une copie locale de plus de deux jours."""
+        issue_id = f"{ISSUE_STALE_CACHE}_{self.source}"
+        if reading.cached_at is not None and dt_util.utcnow() - reading.cached_at > CACHE_STALE_AFTER:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_STALE_CACHE,
+                translation_placeholders={
+                    "source": self.source,
+                    "date": dt_util.as_local(reading.cached_at).strftime("%Y-%m-%d %H:%M"),
+                },
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     @property
     def next_attempt(self) -> datetime | None:
@@ -137,6 +161,7 @@ class SourceCoordinator[T](DataUpdateCoordinator[T]):
             "last_attempt": self.last_attempt.isoformat() if self.last_attempt else None,
             "last_success": self.last_success.isoformat() if self.last_success else None,
             "next_attempt": self.next_attempt.isoformat() if self.next_attempt else None,
+            "cached_at": reading.cached_at.isoformat() if reading and reading.cached_at else None,
             "reading": (
                 {
                     "result": reading.result,
