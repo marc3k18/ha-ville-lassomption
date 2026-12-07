@@ -14,11 +14,12 @@ from custom_components.ville_lassomption.city import (
     TYPE_PLANNED,
     TYPE_URGENT,
     Alert,
+    Beach,
     CityEvent,
     NewsItem,
     Rink,
 )
-from custom_components.ville_lassomption.const import DOMAIN, NAME, RESULT_OK
+from custom_components.ville_lassomption.const import DOMAIN, NAME, RESULT_NO_NOTICE, RESULT_OK
 from custom_components.ville_lassomption.parser import parse_response
 
 # « À » écrit comme le site l'envoie (échappement JSON).
@@ -34,6 +35,7 @@ ALLOWED_BODY = chr(0xFEFF) + (
 ALLOWED_NOTICE = parse_response(ALLOWED_BODY)
 ALLOWED_READING = Reading(RESULT_OK, ALLOWED_NOTICE, 200, 120, None, ALLOWED_BODY)
 OK = Reading(RESULT_OK, None, 200, 50)
+OK_NOTHING = Reading(RESULT_NO_NOTICE, None, 200, 50)
 
 CLIENT = "custom_components.ville_lassomption.VilleLAssomptionClient.async_read"
 FLOW_CLIENT = "custom_components.ville_lassomption.config_flow.VilleLAssomptionClient.async_get_notice"
@@ -114,6 +116,17 @@ TAXES = [
     CityEvent(date(2027, 4, 21), "Taxes municipales : 2e versement", TAXES_PAGE, "versement_taxes"),
 ]
 
+BEACH = Beach(
+    status="Accessible",
+    quality="b",
+    quality_text="B: Bonne",
+    supervision="SURVEILLANCE DE LA PLAGE TERMINÉE",
+    hours="Lundi au dimanche 10 h à 17 h",
+    updated="1er septembre - 14 h 59",
+    text="État de la plage : Accessible",
+)
+EMPTY_BEACH = Beach(None, None, None, None, None, None, None)
+
 NEW_RINK = Rink("3_7", "Parc Nouveau", "ouverte_passable", None, None, None, None, None, None)
 
 
@@ -137,10 +150,11 @@ def mock_sources() -> Generator[SimpleNamespace]:
         patch(f"{API}.async_read_news", AsyncMock(return_value=(NEWS, OK))) as news,
         patch(f"{API}.async_read_rinks", AsyncMock(return_value=(RINKS, OK))) as rinks,
         patch(f"{API}.async_read_taxes", AsyncMock(return_value=(TAXES, OK))) as taxes,
+        patch(f"{API}.async_read_beach", AsyncMock(return_value=(BEACH, OK))) as beach,
         patch(f"{API}.async_find_sector", AsyncMock(return_value="est")) as sector,
     ):
         yield SimpleNamespace(
-            calendar=calendar, alerts=alerts, news=news, rinks=rinks, taxes=taxes, sector=sector
+            calendar=calendar, alerts=alerts, news=news, rinks=rinks, taxes=taxes, beach=beach, sector=sector
         )
 
 

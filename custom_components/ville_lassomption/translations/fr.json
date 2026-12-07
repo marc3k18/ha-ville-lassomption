@@ -22,7 +22,7 @@
   "entity": {
     "binary_sensor": {
       "stationnement_nuit_permis": {
-        "name": "Stationnement de nuit permis",
+        "name": "Permis cette nuit",
         "state_attributes": {
           "pourquoi": {
             "name": "Pourquoi"
@@ -54,7 +54,7 @@
         "name": "Site de la Ville joignable"
       },
       "collecte_dechets_aujourd_hui": {
-        "name": "Collecte aujourd'hui : déchets",
+        "name": "Aujourd'hui",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -65,7 +65,7 @@
         }
       },
       "collecte_dechets_demain": {
-        "name": "Collecte demain : déchets",
+        "name": "Demain",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -76,7 +76,7 @@
         }
       },
       "collecte_recyclage_aujourd_hui": {
-        "name": "Collecte aujourd'hui : recyclage",
+        "name": "Aujourd'hui",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -87,7 +87,7 @@
         }
       },
       "collecte_recyclage_demain": {
-        "name": "Collecte demain : recyclage",
+        "name": "Demain",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -98,7 +98,7 @@
         }
       },
       "collecte_organiques_aujourd_hui": {
-        "name": "Collecte aujourd'hui : organiques",
+        "name": "Aujourd'hui",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -109,7 +109,7 @@
         }
       },
       "collecte_organiques_demain": {
-        "name": "Collecte demain : organiques",
+        "name": "Demain",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -120,7 +120,7 @@
         }
       },
       "collecte_encombrants_aujourd_hui": {
-        "name": "Collecte aujourd'hui : encombrants",
+        "name": "Aujourd'hui",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -131,7 +131,7 @@
         }
       },
       "collecte_encombrants_demain": {
-        "name": "Collecte demain : encombrants",
+        "name": "Demain",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -142,7 +142,7 @@
         }
       },
       "collecte_gazon_feuilles_aujourd_hui": {
-        "name": "Collecte aujourd'hui : gazon et feuilles",
+        "name": "Aujourd'hui",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -153,7 +153,7 @@
         }
       },
       "collecte_gazon_feuilles_demain": {
-        "name": "Collecte demain : gazon et feuilles",
+        "name": "Demain",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -196,11 +196,31 @@
             "name": "Carte"
           }
         }
+      },
+      "plage_surveillee": {
+        "name": "Baignade surveillée",
+        "state_attributes": {
+          "surveillance": {
+            "name": "Surveillance"
+          },
+          "horaire": {
+            "name": "Horaire"
+          },
+          "mise_a_jour": {
+            "name": "Mise à jour"
+          },
+          "texte": {
+            "name": "Texte"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
       }
     },
     "sensor": {
       "stationnement_nuit": {
-        "name": "Stationnement de nuit",
+        "name": "État",
         "state": {
           "permis": "Permis",
           "interdit": "Interdit"
@@ -277,7 +297,7 @@
         }
       },
       "prochaine_collecte_dechets": {
-        "name": "Prochaine collecte : déchets, dans",
+        "name": "Jours avant la prochaine",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -294,7 +314,7 @@
         }
       },
       "prochaine_collecte_recyclage": {
-        "name": "Prochaine collecte : recyclage, dans",
+        "name": "Jours avant la prochaine",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -311,7 +331,7 @@
         }
       },
       "prochaine_collecte_organiques": {
-        "name": "Prochaine collecte : organiques, dans",
+        "name": "Jours avant la prochaine",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -328,7 +348,7 @@
         }
       },
       "prochaine_collecte_encombrants": {
-        "name": "Prochaine collecte : encombrants, dans",
+        "name": "Jours avant la prochaine",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -345,7 +365,7 @@
         }
       },
       "prochaine_collecte_gazon_feuilles": {
-        "name": "Prochaine collecte : gazon et feuilles, dans",
+        "name": "Jours avant la prochaine",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -422,7 +442,7 @@
         }
       },
       "patinoire": {
-        "name": "Patinoire {nom}",
+        "name": "{nom}",
         "state": {
           "ouverte": "Ouverte",
           "fermee": "Fermée",
@@ -546,7 +566,7 @@
         }
       },
       "prochain_versement_taxes": {
-        "name": "Prochain versement de taxes, dans",
+        "name": "Jours avant le prochain versement",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -567,6 +587,99 @@
       },
       "resultat_lecture_taxes": {
         "name": "Résultat de la dernière lecture (taxes)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "plage_etat": {
+        "name": "État",
+        "state_attributes": {
+          "surveillance": {
+            "name": "Surveillance"
+          },
+          "horaire": {
+            "name": "Horaire"
+          },
+          "mise_a_jour": {
+            "name": "Mise à jour"
+          },
+          "texte": {
+            "name": "Texte"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "plage_qualite_eau": {
+        "name": "Qualité de l'eau",
+        "state": {
+          "a": "A : excellente",
+          "b": "B : bonne",
+          "c": "C : passable",
+          "d": "D : polluée"
+        },
+        "state_attributes": {
+          "texte": {
+            "name": "Texte"
+          },
+          "mise_a_jour": {
+            "name": "Mise à jour"
+          }
+        }
+      },
+      "groupes_actives": {
+        "name": "Groupes activés",
+        "state_attributes": {
+          "stationnement": {
+            "name": "Stationnement de nuit"
+          },
+          "collectes": {
+            "name": "Collectes"
+          },
+          "alertes": {
+            "name": "Alertes Info-Travaux"
+          },
+          "conseil_activites": {
+            "name": "Conseil et activités"
+          },
+          "nouvelles": {
+            "name": "Dernière nouvelle"
+          },
+          "patinoires": {
+            "name": "Patinoires extérieures"
+          },
+          "taxes": {
+            "name": "Taxes municipales"
+          },
+          "licence_chien": {
+            "name": "Licence pour chien"
+          },
+          "plage": {
+            "name": "Plage du parc Léo-Jacques"
+          }
+        }
+      },
+      "derniere_lecture_plage": {
+        "name": "Dernière lecture (plage)"
+      },
+      "resultat_lecture_plage": {
+        "name": "Résultat de la dernière lecture (plage)",
         "state": {
           "ok": "OK",
           "aucun_avis": "OK, rien de publié",
@@ -690,6 +803,7 @@
           "patinoires": "Patinoires extérieures",
           "taxes": "Taxes municipales",
           "licence_chien": "Rappels de la licence pour chien",
+          "plage": "Plage du parc Léo-Jacques",
           "secteur": "Secteur de collecte",
           "rayon": "Rayon des alertes autour de la maison"
         },
@@ -702,6 +816,7 @@
           "patinoires": "Un capteur par patinoire extérieure (ouverte ou fermée).",
           "taxes": "Un calendrier des versements et de l'envoi des comptes, et le nombre de jours avant le prochain versement.",
           "licence_chien": "Un calendrier : renouvellement le 1er janvier, dernier jour au prix normal avant le 1er mars. Règle fixe de la Ville, rien n'est lu.",
+          "plage": "État de la plage, qualité de l'eau et baignade surveillée, écrits par la Ville l'été. Hors saison, rien n'est publié et les capteurs restent vides.",
           "secteur": "Utile aux collectes seulement. Les déchets et les encombrants sont ramassés par secteur. Il est trouvé à partir de l'adresse de la maison quand c'est possible.",
           "rayon": "Utile aux alertes seulement. Une alerte (coupure d'eau, avis d'ébullition, rue fermée) plus proche que ceci, en mètres, allume « Alerte près de chez moi »."
         }
@@ -714,6 +829,47 @@
         "est": "Est",
         "ouest": "Ouest"
       }
+    }
+  },
+  "device": {
+    "stationnement": {
+      "name": "Stationnement de nuit"
+    },
+    "collecte_dechets": {
+      "name": "Collecte : déchets"
+    },
+    "collecte_recyclage": {
+      "name": "Collecte : recyclage"
+    },
+    "collecte_organiques": {
+      "name": "Collecte : organiques"
+    },
+    "collecte_encombrants": {
+      "name": "Collecte : encombrants"
+    },
+    "collecte_gazon_feuilles": {
+      "name": "Collecte : gazon et feuilles"
+    },
+    "alertes": {
+      "name": "Alertes Info-Travaux"
+    },
+    "conseil_activites": {
+      "name": "Conseil et activités"
+    },
+    "nouvelles": {
+      "name": "Nouvelles de la Ville"
+    },
+    "taxes": {
+      "name": "Taxes municipales"
+    },
+    "patinoires": {
+      "name": "Patinoires extérieures"
+    },
+    "licence_chien": {
+      "name": "Licence pour chien"
+    },
+    "plage": {
+      "name": "Plage du parc Léo-Jacques"
     }
   }
 }

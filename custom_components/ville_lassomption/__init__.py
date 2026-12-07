@@ -8,7 +8,7 @@ import logging
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_change
 
@@ -16,6 +16,7 @@ from .api import VilleLAssomptionClient, VilleLAssomptionError
 from .city import COLLECTION_KINDS, KIND_ACTIVITY, KIND_COUNCIL
 from .const import (
     CONF_ALERTS,
+    CONF_BEACH,
     CONF_CITY_CALENDARS,
     CONF_COLLECTIONS,
     CONF_NEWS,
@@ -23,12 +24,14 @@ from .const import (
     CONF_RINKS,
     CONF_SECTOR,
     CONF_TAXES,
+    DEVICE_RINKS,
     DOMAIN,
     ISSUE_BAD_ANSWER,
     ISSUE_NO_SECTOR,
 )
 from .coordinator import (
     AlertsCoordinator,
+    BeachCoordinator,
     CalendarCoordinator,
     NewsCoordinator,
     RinksCoordinator,
@@ -90,7 +93,7 @@ def _calendar_kinds(groups: frozenset[str]) -> tuple[str, ...]:
 
 @callback
 def _remove_old_entities(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> None:
-    """Retire les entités des groupes désactivés."""
+    """Retire les entités et les appareils des groupes désactivés."""
     data = entry.runtime_data
     registry = er.async_get(hass)
     prefix = f"{entry.entry_id}_"
@@ -99,6 +102,15 @@ def _remove_old_entities(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry
         if key in data.entity_keys or (CONF_RINKS in data.groups and key.startswith(RINK_PREFIX)):
             continue
         registry.async_remove(entity.entity_id)
+
+    # Les appareils des groupes désactivés. L'appareil des patinoires apparaît avec la première patinoire.
+    devices = dr.async_get(hass)
+    wanted = {(DOMAIN, f"{prefix}{key}" if key else entry.entry_id) for key in data.device_keys}
+    if CONF_RINKS in data.groups:
+        wanted.add((DOMAIN, f"{prefix}{DEVICE_RINKS}"))
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if not device.identifiers & wanted:
+            devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> bool:
@@ -127,6 +139,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
         news=NewsCoordinator(hass, entry, client) if CONF_NEWS in groups else None,
         rinks=RinksCoordinator(hass, entry, client) if CONF_RINKS in groups else None,
         taxes=TaxesCoordinator(hass, entry, client) if CONF_TAXES in groups else None,
+        beach=BeachCoordinator(hass, entry, client) if CONF_BEACH in groups else None,
         groups=groups,
     )
     entry.runtime_data = data

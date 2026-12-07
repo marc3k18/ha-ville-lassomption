@@ -22,7 +22,7 @@
   "entity": {
     "binary_sensor": {
       "stationnement_nuit_permis": {
-        "name": "Night street parking allowed",
+        "name": "Allowed tonight",
         "state_attributes": {
           "pourquoi": {
             "name": "Why"
@@ -54,7 +54,7 @@
         "name": "City web site reachable"
       },
       "collecte_dechets_aujourd_hui": {
-        "name": "Garbage collection today",
+        "name": "Today",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -65,7 +65,7 @@
         }
       },
       "collecte_dechets_demain": {
-        "name": "Garbage collection tomorrow",
+        "name": "Tomorrow",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -76,7 +76,7 @@
         }
       },
       "collecte_recyclage_aujourd_hui": {
-        "name": "Recycling collection today",
+        "name": "Today",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -87,7 +87,7 @@
         }
       },
       "collecte_recyclage_demain": {
-        "name": "Recycling collection tomorrow",
+        "name": "Tomorrow",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -98,7 +98,7 @@
         }
       },
       "collecte_organiques_aujourd_hui": {
-        "name": "Organic waste collection today",
+        "name": "Today",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -109,7 +109,7 @@
         }
       },
       "collecte_organiques_demain": {
-        "name": "Organic waste collection tomorrow",
+        "name": "Tomorrow",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -120,7 +120,7 @@
         }
       },
       "collecte_encombrants_aujourd_hui": {
-        "name": "Bulky items collection today",
+        "name": "Today",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -131,7 +131,7 @@
         }
       },
       "collecte_encombrants_demain": {
-        "name": "Bulky items collection tomorrow",
+        "name": "Tomorrow",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -142,7 +142,7 @@
         }
       },
       "collecte_gazon_feuilles_aujourd_hui": {
-        "name": "Grass and leaves collection today",
+        "name": "Today",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -153,7 +153,7 @@
         }
       },
       "collecte_gazon_feuilles_demain": {
-        "name": "Grass and leaves collection tomorrow",
+        "name": "Tomorrow",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -196,11 +196,31 @@
             "name": "Map"
           }
         }
+      },
+      "plage_surveillee": {
+        "name": "Supervised swimming",
+        "state_attributes": {
+          "surveillance": {
+            "name": "Supervision"
+          },
+          "horaire": {
+            "name": "Hours"
+          },
+          "mise_a_jour": {
+            "name": "Updated"
+          },
+          "texte": {
+            "name": "Text"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
       }
     },
     "sensor": {
       "stationnement_nuit": {
-        "name": "Night street parking",
+        "name": "Status",
         "state": {
           "permis": "Allowed",
           "interdit": "Forbidden"
@@ -277,7 +297,7 @@
         }
       },
       "prochaine_collecte_dechets": {
-        "name": "Next garbage collection in",
+        "name": "Days until next",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -294,7 +314,7 @@
         }
       },
       "prochaine_collecte_recyclage": {
-        "name": "Next recycling collection in",
+        "name": "Days until next",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -311,7 +331,7 @@
         }
       },
       "prochaine_collecte_organiques": {
-        "name": "Next organic waste collection in",
+        "name": "Days until next",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -328,7 +348,7 @@
         }
       },
       "prochaine_collecte_encombrants": {
-        "name": "Next bulky items collection in",
+        "name": "Days until next",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -345,7 +365,7 @@
         }
       },
       "prochaine_collecte_gazon_feuilles": {
-        "name": "Next grass and leaves collection in",
+        "name": "Days until next",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -422,7 +442,7 @@
         }
       },
       "patinoire": {
-        "name": "Rink {nom}",
+        "name": "{nom}",
         "state": {
           "ouverte": "Open",
           "fermee": "Closed",
@@ -546,7 +566,7 @@
         }
       },
       "prochain_versement_taxes": {
-        "name": "Next tax payment in",
+        "name": "Days until next payment",
         "state_attributes": {
           "date": {
             "name": "Date"
@@ -567,6 +587,99 @@
       },
       "resultat_lecture_taxes": {
         "name": "Last read result (taxes)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "plage_etat": {
+        "name": "Status",
+        "state_attributes": {
+          "surveillance": {
+            "name": "Supervision"
+          },
+          "horaire": {
+            "name": "Hours"
+          },
+          "mise_a_jour": {
+            "name": "Updated"
+          },
+          "texte": {
+            "name": "Text"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "plage_qualite_eau": {
+        "name": "Water quality",
+        "state": {
+          "a": "A: excellent",
+          "b": "B: good",
+          "c": "C: fair",
+          "d": "D: polluted"
+        },
+        "state_attributes": {
+          "texte": {
+            "name": "Text"
+          },
+          "mise_a_jour": {
+            "name": "Updated"
+          }
+        }
+      },
+      "groupes_actives": {
+        "name": "Enabled groups",
+        "state_attributes": {
+          "stationnement": {
+            "name": "Night street parking"
+          },
+          "collectes": {
+            "name": "Collections"
+          },
+          "alertes": {
+            "name": "Info-Travaux alerts"
+          },
+          "conseil_activites": {
+            "name": "Council and activities"
+          },
+          "nouvelles": {
+            "name": "Latest news"
+          },
+          "patinoires": {
+            "name": "Outdoor rinks"
+          },
+          "taxes": {
+            "name": "Municipal taxes"
+          },
+          "licence_chien": {
+            "name": "Dog licence"
+          },
+          "plage": {
+            "name": "Léo-Jacques park beach"
+          }
+        }
+      },
+      "derniere_lecture_plage": {
+        "name": "Last read (beach)"
+      },
+      "resultat_lecture_plage": {
+        "name": "Last read result (beach)",
         "state": {
           "ok": "OK",
           "aucun_avis": "OK, nothing published",
@@ -690,6 +803,7 @@
           "patinoires": "Outdoor rinks",
           "taxes": "Municipal taxes",
           "licence_chien": "Dog licence reminders",
+          "plage": "Léo-Jacques park beach",
           "secteur": "Collection sector",
           "rayon": "Alert radius around home"
         },
@@ -702,6 +816,7 @@
           "patinoires": "One sensor per outdoor rink (open or closed).",
           "taxes": "A calendar of the payments and of the bill mailing, and the days before the next payment.",
           "licence_chien": "A calendar: renewal on January 1, last day at the regular price before March 1. Fixed city rule, nothing is read.",
+          "plage": "Beach status, water quality and supervised swimming, written by the city in summer. Off season nothing is published and the sensors stay empty.",
           "secteur": "Used by collections only. Garbage and bulky items are collected by sector. It is found from your home address when possible.",
           "rayon": "Used by alerts only. An alert (water shut-off, boil water notice, closed street) closer than this, in meters, turns on « Alert near home »."
         }
@@ -714,6 +829,47 @@
         "est": "East",
         "ouest": "West"
       }
+    }
+  },
+  "device": {
+    "stationnement": {
+      "name": "Night street parking"
+    },
+    "collecte_dechets": {
+      "name": "Garbage collection"
+    },
+    "collecte_recyclage": {
+      "name": "Recycling collection"
+    },
+    "collecte_organiques": {
+      "name": "Organic waste collection"
+    },
+    "collecte_encombrants": {
+      "name": "Bulky items collection"
+    },
+    "collecte_gazon_feuilles": {
+      "name": "Grass and leaves collection"
+    },
+    "alertes": {
+      "name": "Info-Travaux alerts"
+    },
+    "conseil_activites": {
+      "name": "Council and activities"
+    },
+    "nouvelles": {
+      "name": "City news"
+    },
+    "taxes": {
+      "name": "Municipal taxes"
+    },
+    "patinoires": {
+      "name": "Outdoor rinks"
+    },
+    "licence_chien": {
+      "name": "Dog licence"
+    },
+    "plage": {
+      "name": "Léo-Jacques park beach"
     }
   }
 }

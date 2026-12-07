@@ -8,13 +8,14 @@ from unittest.mock import AsyncMock
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ville_lassomption.api import Reading, VilleLAssomptionError
 from custom_components.ville_lassomption.const import (
     CONF_ALERTS,
+    CONF_BEACH,
     CONF_CITY_CALENDARS,
     CONF_COLLECTIONS,
     CONF_DOG_LICENCE,
@@ -31,7 +32,7 @@ from custom_components.ville_lassomption.const import (
 )
 from custom_components.ville_lassomption.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import TAXES_PAGE
+from .conftest import EMPTY_BEACH, OK_NOTHING, TAXES_PAGE
 from .test_init import TONIGHT, entity_id, setup, tick
 
 DOWN = VilleLAssomptionError(Reading(RESULT_UNREACHABLE, None, None, 20000, "Délai dépassé"))
@@ -149,7 +150,14 @@ async def test_everything_off(
     entry = make_entry(**{**ALL_OFF, CONF_DOG_LICENCE: True})
     await setup(hass, entry)
 
-    assert keys(hass, entry) == {"calendrier_licence_chien"}
+    assert keys(hass, entry) == {"calendrier_licence_chien", "groupes_actives"}
+    groups = state(hass, entry, "sensor", "groupes_actives")
+    assert groups.state == "1"
+    assert groups.attributes["licence_chien"] is True
+    assert groups.attributes["stationnement"] is False
+    # L'appareil technique et celui de la licence seulement.
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert sorted(device.name for device in devices) == ["Dog licence", NAME]
     assert mock_read.call_count == 0
     for source in vars(mock_sources).values():
         assert source.call_count == 0
@@ -180,6 +188,7 @@ async def test_city_calendars_without_collections(
         "derniere_lecture_calendrier",
         "resultat_lecture_calendrier",
         "lire_maintenant",
+        "groupes_actives",
     }
     council = state(hass, entry, "calendar", "calendrier_conseil")
     assert council.attributes["message"] == "Séance ordinaire du conseil"
@@ -227,3 +236,76 @@ async def test_disabled_groups_are_removed(
     assert {"patinoire_1_1", "patinoire_2_4", "calendrier_conseil", "stationnement_nuit"} <= after
     # Le secteur n'est plus cherché ni demandé.
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_NO_SECTOR) is None
+    # Les appareils des groupes désactivés sont retirés, celui des patinoires reste.
+    names = {device.name for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)}
+    assert "Info-Travaux alerts" not in names
+    assert "Recycling collection" not in names
+    assert {"Outdoor rinks", "Night street parking", NAME} <= names
+
+
+@pytest.mark.freeze_time(TONIGHT)
+async def test_devices(hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace) -> None:
+    """Un appareil par groupe, relié à l'appareil technique."""
+    entry = make_entry(**{CONF_SECTOR: "est"})
+    await setup(hass, entry)
+    registry = er.async_get(hass)
+    devices = dr.async_get(hass)
+
+    def device_of(domain: str, key: str) -> dr.DeviceEntry:
+        entity = registry.async_get(entity_id(hass, entry, domain, key))
+        assert entity is not None
+        device = devices.async_get(entity.device_id)
+        assert device is not None
+        return device
+
+    main = device_of("button", "lire_maintenant")
+    assert main.name == NAME
+    assert device_of("sensor", "resultat_lecture_taxes") == main
+    recycling = device_of("binary_sensor", "collecte_recyclage_demain")
+    assert recycling.name == "Recycling collection"
+    assert recycling.via_device_id == main.id
+    assert device_of("calendar", "calendrier_recyclage") == recycling
+    assert device_of("sensor", "prochaine_collecte_recyclage") == recycling
+    assert device_of("sensor", "stationnement_nuit").name == "Night street parking"
+    assert device_of("event", "nouvelle_alerte").name == "Info-Travaux alerts"
+    # Le calendrier porte le nom de son appareil.
+    assert state(hass, entry, "calendar", "calendrier_recyclage").name == "Recycling collection"
+    assert (
+        state(hass, entry, "binary_sensor", "collecte_recyclage_demain").name
+        == "Recycling collection Tomorrow"
+    )
+
+
+BEACH_TEXT = (
+    "<strong>Horaire :</strong> Lundi au dimanche  10 h à 17 h\n"
+    "<strong>SURVEILLANCE DE LA PLAGE TERMINÉE</strong>\n"
+    "<strong>État de la plage :</strong> <strong>Accessible</strong>\n"
+    "<strong>Qualité de l&apos;eau :</strong> <strong>B: Bonne</strong>\n"
+    "<strong>Mise à jour :</strong> 1er septembre - 14 h 59"
+)
+
+
+@pytest.mark.freeze_time(TONIGHT)
+async def test_beach(
+    hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = make_entry(**{**ALL_OFF, CONF_BEACH: True})
+    await setup(hass, entry)
+
+    status = state(hass, entry, "sensor", "plage_etat")
+    assert status.state == "Accessible"
+    assert status.attributes["surveillance"] == "SURVEILLANCE DE LA PLAGE TERMINÉE"
+    assert status.attributes["mise_a_jour"] == "1er septembre - 14 h 59"
+    quality = state(hass, entry, "sensor", "plage_qualite_eau")
+    assert quality.state == "b"
+    assert quality.attributes["texte"] == "B: Bonne"
+    assert state(hass, entry, "binary_sensor", "plage_surveillee").state == "off"
+    assert state(hass, entry, "sensor", "resultat_lecture_plage").state == "ok"
+
+    # Hors saison, la Ville peut retirer le texte : rien de publié, sans erreur.
+    mock_sources.beach.return_value = (EMPTY_BEACH, OK_NOTHING)
+    await tick(hass, freezer, timedelta(hours=1, minutes=1))
+    assert state(hass, entry, "sensor", "plage_etat").state == "unknown"
+    assert state(hass, entry, "sensor", "plage_qualite_eau").state == "unknown"
+    assert state(hass, entry, "binary_sensor", "plage_surveillee").state == "off"
+    assert state(hass, entry, "sensor", "resultat_lecture_plage").state == "aucun_avis"

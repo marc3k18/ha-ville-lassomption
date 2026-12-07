@@ -50,16 +50,30 @@ au 7.
 Les levées d'interdiction ne s'appliquent pas aux endroits où la signalisation interdit le
 stationnement.
 
-## Entités
+## Appareils et entités
 
-Toutes les entités sont regroupées dans l'appareil **Ville de L'Assomption**.
+Chaque groupe a son propre appareil, rattaché à l'appareil **Ville de L'Assomption** :
+
+| Appareil | Contenu |
+| --- | --- |
+| Ville de L'Assomption | Le diagnostic, le bouton **Lire maintenant** et le capteur **Groupes activés**. |
+| Stationnement de nuit | Permis cette nuit, État, Avis de la page d'accueil. |
+| Collecte : déchets, recyclage, organiques, encombrants, gazon et feuilles | Un appareil par type : son calendrier, Aujourd'hui, Demain, Jours avant la prochaine. |
+| Alertes Info-Travaux | Les alertes et l'événement Nouvelle alerte. |
+| Conseil et activités | Les deux calendriers. |
+| Nouvelles de la Ville | Dernière nouvelle. |
+| Taxes municipales | Le calendrier et Jours avant le prochain versement. |
+| Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
+
+Le nom d'une entité commence par le nom de son appareil : « Collecte : recyclage Demain ». Une
+installation existante garde ses entity_id; seuls les noms affichés changent.
 
 ### Stationnement et avis
 
 | Entité | Description |
 | --- | --- |
-| `binary_sensor` Stationnement de nuit permis | Allumé quand le stationnement est permis cette nuit. |
-| `sensor` Stationnement de nuit | `permis` ou `interdit`. Attributs : **Pourquoi** (la raison en une phrase), source, nuit, nuit de l'avis, texte de l'avis, page de la Ville. |
+| `binary_sensor` Permis cette nuit | Allumé quand le stationnement est permis cette nuit. |
+| `sensor` État | `permis` ou `interdit`. Attributs : **Pourquoi** (la raison en une phrase), source, nuit, nuit de l'avis, texte de l'avis, page de la Ville. |
 | `sensor` Avis de la page d'accueil | Le titre de l'avis affiché sur la page d'accueil, peu importe le sujet (stationnement, eau, etc.). |
 
 ### Collectes
@@ -69,9 +83,9 @@ Pour chaque type de collecte (déchets, recyclage, matières organiques, encombr
 | Entité | Description |
 | --- | --- |
 | `calendar` Collecte : … | Toutes les dates publiées par la Ville (en général jusqu'à la fin de l'année suivante). |
-| `sensor` Prochaine collecte : …, dans | Nombre de jours avant la prochaine collecte : 0 aujourd'hui, 1 demain. Attributs : date, jour en toutes lettres, titre, secteur. |
-| `binary_sensor` Collecte demain : … | Allumé toute la journée quand la collecte a lieu demain. |
-| `binary_sensor` Collecte aujourd'hui : … | Allumé toute la journée quand la collecte a lieu aujourd'hui. |
+| `sensor` Jours avant la prochaine | Nombre de jours avant la prochaine collecte : 0 aujourd'hui, 1 demain. Attributs : date, jour en toutes lettres, titre, secteur. |
+| `binary_sensor` Demain | Allumé toute la journée quand la collecte a lieu demain. |
+| `binary_sensor` Aujourd'hui | Allumé toute la journée quand la collecte a lieu aujourd'hui. |
 
 Les déchets et les encombrants sont ramassés par secteur (est ou ouest). Les autres collectes sont
 les mêmes pour toute la ville.
@@ -106,7 +120,7 @@ de la Ville.
 | Entité | Description |
 | --- | --- |
 | `calendar` Taxes municipales | Les échéances des versements et l'envoi des comptes. |
-| `sensor` Prochain versement de taxes, dans | Nombre de jours avant le prochain versement : 0 aujourd'hui. Attributs : date, jour en toutes lettres, titre, page. Vide tant que la Ville n'a pas publié les dates de l'année. |
+| `sensor` Jours avant le prochain versement | Nombre de jours avant le prochain versement : 0 aujourd'hui. Attributs : date, jour en toutes lettres, titre, page. Vide tant que la Ville n'a pas publié les dates de l'année. |
 
 ### Licence pour chien (option)
 
@@ -118,6 +132,20 @@ de la Ville.
 
 Quand l'option est activée, un capteur par patinoire extérieure : ouverte, fermée ou ouverte
 (glace passable). Attributs : état de la glace, horaires, commentaires, adresse.
+
+### Plage du parc Léo-Jacques (option)
+
+L'état de la plage vient de la page [Loisirs estivaux](https://storymaps.arcgis.com/stories/ffab69c8431b4e52b3ae0cfc365a66c0)
+de la Ville, lue chaque heure. La Ville l'écrit à la main pendant l'été.
+
+| Entité | Description |
+| --- | --- |
+| `sensor` État | L'état publié (ex. « Accessible »). Attributs : qualité de l'eau en texte, surveillance, heures, mise à jour, page. |
+| `sensor` Qualité de l'eau | A, B, C ou D (cote Environnement-Plage). |
+| `binary_sensor` Baignade surveillée | Allumé quand la Ville annonce une surveillance en cours. |
+
+Hors saison, rien n'est publié : les entités sont inconnues et le résultat de lecture est « OK,
+aucun avis », sans alerte.
 
 ### Diagnostic
 
@@ -135,6 +163,8 @@ HTTP, etc.) viennent avec le groupe Stationnement de nuit.
 | `sensor` Code HTTP | Le code HTTP de la dernière réponse (200 quand tout va bien). |
 | `sensor` Durée de la lecture | En millisecondes. Désactivé par défaut. |
 | `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles, patinoires et taxes. Attributs du résultat : erreur, code HTTP, durée. |
+| `sensor` Dernière lecture et Résultat de la lecture, pour la plage | Quand l'option est activée. |
+| `sensor` Groupes activés | Le nombre de groupes activés. Attributs : chaque groupe, activé ou non. |
 | `button` Lire maintenant | Relit toutes les sources sans attendre. |
 
 Les diagnostics téléchargeables (page de l'intégration, menu, **Télécharger les diagnostics**)
@@ -150,6 +180,7 @@ contiennent aussi la réponse brute du site et le détail de chaque source.
 | Dernière nouvelle | Chaque heure. |
 | Patinoires | Aux 30 minutes. |
 | Taxes municipales | Aux 12 heures. |
+| Plage | Chaque heure. |
 
 À minuit et à 6 h, l'état du stationnement est recalculé à la seconde près. Si une source ne répond
 pas, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
@@ -171,10 +202,11 @@ Options (**Paramètres > Appareils et services > Ville de L'Assomption > Configu
 | Patinoires extérieures | Désactivé | Un capteur par patinoire. |
 | Taxes municipales | Activé | Le calendrier et le capteur des taxes. |
 | Rappels de la licence pour chien | Désactivé | Le calendrier Licence pour chien. |
+| Plage du parc Léo-Jacques | Désactivé | État, qualité de l'eau et surveillance (l'été). |
 | Secteur de collecte | Trouvé | Est ou ouest. Sert aux déchets et aux encombrants. |
 | Rayon des alertes | 500 m | Une alerte plus proche allume « Alerte près de chez moi ». |
 
-Quand un groupe est désactivé, ses entités sont retirées et sa source n'est plus lue. Le bouton
+Quand un groupe est désactivé, ses entités et son appareil sont retirés et sa source n'est plus lue. Le bouton
 **Lire maintenant** relit les sources des groupes activés.
 
 Si le secteur ne peut pas être trouvé (maison hors de L'Assomption, carte de la Ville en panne), une
@@ -183,7 +215,7 @@ alerte apparaît dans **Paramètres > Réparations** : choisir le secteur dans l
 ## Cas d'usage
 
 - Recevoir une notification en fin d'après-midi quand le stationnement est permis cette nuit.
-- Rappeler de sortir le bac la veille de la collecte (« Collecte demain : … »).
+- Rappeler de sortir le bac la veille de la collecte (« Collecte : recyclage Demain »).
 - Rappeler un versement de taxes une semaine avant l'échéance.
 - Être averti d'un bris d'aqueduc ou d'un avis d'ébullition près de chez soi.
 - Afficher les collectes et les séances du conseil dans la carte calendrier d'un tableau de bord.
@@ -204,6 +236,9 @@ redémarrer, puis ajouter l'intégration.
 
 ## Exemple d'automatisation
 
+Les entity_id ci-dessous sont ceux d'une nouvelle installation en français. Une installation plus
+ancienne garde les siens (voir **Paramètres > Appareils et services > Entités**).
+
 ```yaml
 alias: Stationnement de nuit - avis
 triggers:
@@ -211,7 +246,7 @@ triggers:
     at: "17:00:00"
 conditions:
   - condition: state
-    entity_id: binary_sensor.ville_de_l_assomption_stationnement_de_nuit_permis
+    entity_id: binary_sensor.stationnement_de_nuit_permis_cette_nuit
     state: "on"
 actions:
   - action: notify.notify
@@ -226,7 +261,7 @@ triggers:
     at: "19:00:00"
 conditions:
   - condition: state
-    entity_id: binary_sensor.ville_de_l_assomption_collecte_demain_recyclage
+    entity_id: binary_sensor.collecte_recyclage_demain
     state: "on"
 actions:
   - action: notify.notify
@@ -238,7 +273,7 @@ actions:
 alias: Alerte Info-Travaux près de chez moi
 triggers:
   - trigger: state
-    entity_id: event.ville_de_l_assomption_nouvelle_alerte
+    entity_id: event.alertes_info_travaux_nouvelle_alerte
 conditions:
   - condition: template
     value_template: "{{ trigger.to_state.attributes.pres_de_chez_moi }}"
@@ -253,15 +288,15 @@ actions:
 alias: Taxes municipales - rappel
 triggers:
   - trigger: numeric_state
-    entity_id: sensor.ville_de_l_assomption_prochain_versement_de_taxes_dans
+    entity_id: sensor.taxes_municipales_jours_avant_le_prochain_versement
     below: 8
 conditions: []
 actions:
   - action: notify.notify
     data:
       message: >-
-        {{ state_attr('sensor.ville_de_l_assomption_prochain_versement_de_taxes_dans', 'titre') }}
-        le {{ state_attr('sensor.ville_de_l_assomption_prochain_versement_de_taxes_dans', 'jour') }}.
+        {{ state_attr('sensor.taxes_municipales_jours_avant_le_prochain_versement', 'titre') }}
+        le {{ state_attr('sensor.taxes_municipales_jours_avant_le_prochain_versement', 'jour') }}.
 ```
 
 ## Limites connues
@@ -275,6 +310,7 @@ actions:
   apparaît à la lecture suivante (aux 12 heures, ou avec **Lire maintenant**).
 - Les dates des taxes sont publiées une fois par année, en général en janvier. Avant, le capteur
   du prochain versement est vide.
+- L'état de la plage est écrit à la main par la Ville, l'été seulement. Il peut tarder.
 - La carte Info-Travaux efface les fiches terminées : une alerte finie disparaît de la liste.
 - La distance d'une alerte est mesurée jusqu'au point de la fiche; la zone touchée, quand la Ville
   la dessine, compte aussi.

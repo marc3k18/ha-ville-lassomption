@@ -15,9 +15,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import CalendarData, Reading, VilleLAssomptionClient, VilleLAssomptionError
-from .city import KIND_TAX_PAYMENT, SECTOR_KINDS, Alert, CityEvent, NewsItem, Rink
+from .city import KIND_TAX_PAYMENT, SECTOR_KINDS, Alert, Beach, CityEvent, NewsItem, Rink
 from .const import (
     ALERTS_INTERVAL,
+    BEACH_INTERVAL,
     CALENDAR_INTERVAL,
     CONF_RADIUS,
     DEFAULT_RADIUS,
@@ -28,6 +29,7 @@ from .const import (
     RESULT_BAD_ANSWER,
     RINKS_INTERVAL,
     SOURCE_ALERTS,
+    SOURCE_BEACH,
     SOURCE_CALENDAR,
     SOURCE_NEWS,
     SOURCE_PARKING,
@@ -285,6 +287,23 @@ class TaxesCoordinator(SourceCoordinator[list[CityEvent]]):
         )
 
 
+class BeachCoordinator(SourceCoordinator[Beach]):
+    """Lit l'état de la plage du parc Léo-Jacques chaque heure."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_BEACH, BEACH_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[Beach, Reading]:
+        """Va chercher l'état de la plage."""
+        return await self.client.async_read_beach()
+
+
 class RinksCoordinator(SourceCoordinator[list[Rink]]):
     """Lit l'état des patinoires extérieures aux 30 minutes."""
 
@@ -316,9 +335,12 @@ class VilleLAssomptionData:
     news: NewsCoordinator | None = None
     rinks: RinksCoordinator | None = None
     taxes: TaxesCoordinator | None = None
-    # Groupes activés (options) et clés des entités créées, pour retirer celles des groupes désactivés.
+    beach: BeachCoordinator | None = None
+    # Groupes activés (options), clés des entités et des appareils créés, pour retirer ceux des groupes
+    # désactivés.
     groups: frozenset[str] = frozenset()
     entity_keys: set[str] = field(default_factory=set)
+    device_keys: set[str | None] = field(default_factory=set)
 
     @property
     def sources(self) -> list[SourceCoordinator[Any]]:
@@ -330,5 +352,6 @@ class VilleLAssomptionData:
             self.news,
             self.rinks,
             self.taxes,
+            self.beach,
         ]
         return [source for source in found if source is not None]

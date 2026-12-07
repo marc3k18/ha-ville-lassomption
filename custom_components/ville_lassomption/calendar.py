@@ -9,8 +9,15 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .city import CityEvent, dog_licence_events
-from .const import CONF_DOG_LICENCE, DOG_LICENCE_URL
+from .city import COLLECTION_KINDS, CityEvent, dog_licence_events
+from .const import (
+    CONF_DOG_LICENCE,
+    DEVICE_CITY_CALENDARS,
+    DEVICE_COLLECTION,
+    DEVICE_DOG_LICENCE,
+    DEVICE_TAXES,
+    DOG_LICENCE_URL,
+)
 from .coordinator import CalendarCoordinator, TaxesCoordinator, VilleLAssomptionConfigEntry
 from .entity import KeptDataEntity, VilleLAssomptionStaticEntity
 
@@ -67,7 +74,12 @@ class CityCalendar(KeptDataEntity[CalendarCoordinator], CalendarEntity):
 
     def __init__(self, coordinator: CalendarCoordinator, kind: str) -> None:
         """Prépare le calendrier."""
-        super().__init__(coordinator, f"calendrier_{kind}")
+        if kind in COLLECTION_KINDS:
+            # Le calendrier porte le nom de son appareil (ex. « Collecte : recyclage »).
+            super().__init__(coordinator, f"calendrier_{kind}", device=DEVICE_COLLECTION.format(kind=kind))
+            self._attr_name = None
+        else:
+            super().__init__(coordinator, f"calendrier_{kind}", device=DEVICE_CITY_CALENDARS)
         self.kind = kind
 
     @property
@@ -92,7 +104,8 @@ class TaxesCalendar(KeptDataEntity[TaxesCoordinator], CalendarEntity):
 
     def __init__(self, coordinator: TaxesCoordinator) -> None:
         """Prépare le calendrier."""
-        super().__init__(coordinator, "calendrier_taxes")
+        super().__init__(coordinator, "calendrier_taxes", device=DEVICE_TAXES)
+        self._attr_name = None
 
     @property
     def event(self) -> CalendarEvent | None:
@@ -111,7 +124,8 @@ class DogLicenceCalendar(VilleLAssomptionStaticEntity, CalendarEntity):
 
     def __init__(self, entry: VilleLAssomptionConfigEntry) -> None:
         """Prépare le calendrier."""
-        super().__init__(entry, "calendrier_licence_chien")
+        super().__init__(entry, "calendrier_licence_chien", DEVICE_DOG_LICENCE)
+        self._attr_name = None
 
     @staticmethod
     def _events(first: date, last: date) -> list[CityEvent]:

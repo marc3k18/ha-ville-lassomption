@@ -21,6 +21,10 @@ SECTORS_URL = f"{ARCGIS_URL}Carte_web_Secteurs_de_collecte_des_ordures_3_WFL1/Fe
 RINKS_URL = f"{ARCGIS_URL}LOI_PatinoiresMAJ/FeatureServer/{{layer}}/query"
 RINK_LAYERS = (1, 2, 3)
 INFO_TRAVAUX_URL = "https://bit.ly/Info-travauxVLA"
+# Récit ArcGIS « Loisirs estivaux » de la Ville : l'état de la plage du parc Léo-Jacques y est écrit.
+BEACH_STORY_ID = "ffab69c8431b4e52b3ae0cfc365a66c0"
+BEACH_DATA_URL = f"https://www.arcgis.com/sharing/rest/content/items/{BEACH_STORY_ID}/data"
+BEACH_PAGE_URL = f"https://storymaps.arcgis.com/stories/{BEACH_STORY_ID}"
 
 UPDATE_INTERVAL = timedelta(minutes=15)
 CALENDAR_INTERVAL = timedelta(hours=12)
@@ -28,6 +32,7 @@ ALERTS_INTERVAL = timedelta(minutes=15)
 NEWS_INTERVAL = timedelta(hours=1)
 RINKS_INTERVAL = timedelta(minutes=30)
 TAXES_INTERVAL = timedelta(hours=12)
+BEACH_INTERVAL = timedelta(hours=1)
 REQUEST_TIMEOUT = 20
 
 # Le calendrier est lu du mois passé jusqu'au premier mois vide, sans dépasser cette limite.
@@ -47,6 +52,7 @@ CONF_NEWS = "nouvelles"
 CONF_RINKS = "patinoires"
 CONF_TAXES = "taxes"
 CONF_DOG_LICENCE = "licence_chien"
+CONF_BEACH = "plage"
 GROUP_DEFAULTS = {
     CONF_PARKING: True,
     CONF_COLLECTIONS: True,
@@ -56,6 +62,7 @@ GROUP_DEFAULTS = {
     CONF_RINKS: False,
     CONF_TAXES: True,
     CONF_DOG_LICENCE: False,
+    CONF_BEACH: False,
 }
 SECTOR_EAST = "est"
 SECTOR_WEST = "ouest"
@@ -70,6 +77,7 @@ SOURCE_ALERTS = "alertes"
 SOURCE_NEWS = "nouvelles"
 SOURCE_RINKS = "patinoires"
 SOURCE_TAXES = "taxes"
+SOURCE_BEACH = "plage"
 
 # Résultat de la dernière lecture du site (capteur de diagnostic).
 RESULT_OK = "ok"
@@ -86,3 +94,14 @@ ISSUE_BAD_ANSWER = "reponse_illisible"
 ISSUE_NO_SECTOR = "secteur_inconnu"
 
 EVENT_NEW_ALERT = "nouvelle_alerte"
+
+# Appareils : un par groupe, reliés à l'appareil technique Ville de L'Assomption.
+DEVICE_PARKING = "stationnement"
+DEVICE_ALERTS = "alertes"
+DEVICE_CITY_CALENDARS = "conseil_activites"
+DEVICE_NEWS = "nouvelles"
+DEVICE_RINKS = "patinoires"
+DEVICE_TAXES = "taxes"
+DEVICE_DOG_LICENCE = "licence_chien"
+DEVICE_BEACH = "plage"
+DEVICE_COLLECTION = "collecte_{kind}"

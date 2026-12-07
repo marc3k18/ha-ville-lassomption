@@ -11,15 +11,23 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .city import COLLECTION_KINDS, Alert
-from .const import CONF_COLLECTIONS, INFO_TRAVAUX_URL
+from .const import (
+    CONF_COLLECTIONS,
+    DEVICE_ALERTS,
+    DEVICE_BEACH,
+    DEVICE_COLLECTION,
+    DEVICE_PARKING,
+    INFO_TRAVAUX_URL,
+)
 from .coordinator import (
     AlertsCoordinator,
+    BeachCoordinator,
     CalendarCoordinator,
     VilleLAssomptionConfigEntry,
     VilleLAssomptionCoordinator,
 )
 from .entity import KeptDataEntity, VilleLAssomptionDiagnosticEntity, VilleLAssomptionEntity
-from .sensor import parking_attributes
+from .sensor import beach_attributes, parking_attributes
 
 PARALLEL_UPDATES = 0
 TODAY = 0
@@ -42,6 +50,8 @@ async def async_setup_entry(
         for kind in COLLECTION_KINDS:
             entities.append(CollectionDayBinarySensor(data.calendar, kind, TODAY))
             entities.append(CollectionDayBinarySensor(data.calendar, kind, TOMORROW))
+    if data.beach is not None:
+        entities.append(BeachSupervisedBinarySensor(data.beach))
     async_add_entities(entities)
 
 
@@ -50,7 +60,7 @@ class ParkingAllowedBinarySensor(VilleLAssomptionEntity[VilleLAssomptionCoordina
 
     def __init__(self, coordinator: VilleLAssomptionCoordinator) -> None:
         """Prépare le capteur binaire."""
-        super().__init__(coordinator, "stationnement_nuit_permis")
+        super().__init__(coordinator, "stationnement_nuit_permis", device=DEVICE_PARKING)
 
     @property
     def is_on(self) -> bool:
@@ -86,7 +96,7 @@ class CollectionDayBinarySensor(KeptDataEntity[CalendarCoordinator], BinarySenso
     def __init__(self, coordinator: CalendarCoordinator, kind: str, offset: int) -> None:
         """Prépare le capteur binaire."""
         when = "aujourd_hui" if offset == TODAY else "demain"
-        super().__init__(coordinator, f"collecte_{kind}_{when}")
+        super().__init__(coordinator, f"collecte_{kind}_{when}", device=DEVICE_COLLECTION.format(kind=kind))
         self.kind = kind
         self.offset = offset
 
@@ -122,7 +132,7 @@ class AlertNearBinarySensor(VilleLAssomptionEntity[AlertsCoordinator], BinarySen
 
     def __init__(self, coordinator: AlertsCoordinator) -> None:
         """Prépare le capteur binaire."""
-        super().__init__(coordinator, "alerte_pres_de_chez_moi")
+        super().__init__(coordinator, "alerte_pres_de_chez_moi", device=DEVICE_ALERTS)
 
     @property
     def is_on(self) -> bool:
@@ -149,7 +159,7 @@ class BoilNoticeNearBinarySensor(VilleLAssomptionEntity[AlertsCoordinator], Bina
 
     def __init__(self, coordinator: AlertsCoordinator) -> None:
         """Prépare le capteur binaire."""
-        super().__init__(coordinator, "ebullition_pres_de_chez_moi")
+        super().__init__(coordinator, "ebullition_pres_de_chez_moi", device=DEVICE_ALERTS)
 
     def _notices(self) -> list[Alert]:
         """Les avis d'ébullition proches."""
@@ -169,3 +179,21 @@ class BoilNoticeNearBinarySensor(VilleLAssomptionEntity[AlertsCoordinator], Bina
             "texte": notices[0].text if notices else None,
             "carte": INFO_TRAVAUX_URL,
         }
+
+
+class BeachSupervisedBinarySensor(KeptDataEntity[BeachCoordinator], BinarySensorEntity):
+    """Allumé quand la baignade est surveillée à la plage du parc Léo-Jacques (en saison)."""
+
+    def __init__(self, coordinator: BeachCoordinator) -> None:
+        """Prépare le capteur binaire."""
+        super().__init__(coordinator, "plage_surveillee", device=DEVICE_BEACH)
+
+    @property
+    def is_on(self) -> bool:
+        """Vrai si la Ville indique une surveillance en cours."""
+        return self.coordinator.data is not None and self.coordinator.data.supervised
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Ce que la Ville écrit sur la plage."""
+        return beach_attributes(self.coordinator)

@@ -12,14 +12,23 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorEntityDescription,
 )
-from homeassistant.const import UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .city import COLLECTION_KINDS, RINK_CONDITIONS, french_date
+from .city import COLLECTION_KINDS, RINK_CONDITIONS, WATER_QUALITIES, french_date
 from .const import (
+    BEACH_PAGE_URL,
     CONF_COLLECTIONS,
+    DEVICE_ALERTS,
+    DEVICE_BEACH,
+    DEVICE_COLLECTION,
+    DEVICE_NEWS,
+    DEVICE_PARKING,
+    DEVICE_RINKS,
+    DEVICE_TAXES,
+    GROUP_DEFAULTS,
     INFO_TRAVAUX_URL,
     NEWS_URL,
     PARKING_PAGE_URL,
@@ -29,6 +38,7 @@ from .const import (
 )
 from .coordinator import (
     AlertsCoordinator,
+    BeachCoordinator,
     CalendarCoordinator,
     NewsCoordinator,
     RinksCoordinator,
@@ -37,7 +47,12 @@ from .coordinator import (
     VilleLAssomptionConfigEntry,
     VilleLAssomptionCoordinator,
 )
-from .entity import KeptDataEntity, VilleLAssomptionDiagnosticEntity, VilleLAssomptionEntity
+from .entity import (
+    KeptDataEntity,
+    VilleLAssomptionDiagnosticEntity,
+    VilleLAssomptionEntity,
+    VilleLAssomptionStaticEntity,
+)
 from .parser import STATUS_ALLOWED, STATUS_FORBIDDEN
 
 PARALLEL_UPDATES = 0
@@ -110,6 +125,9 @@ async def async_setup_entry(
         entities.extend(CollectionDaysSensor(data.calendar, kind) for kind in COLLECTION_KINDS)
     if data.taxes is not None:
         entities.append(NextTaxPaymentSensor(data.taxes))
+    if data.beach is not None:
+        entities += [BeachStatusSensor(data.beach), BeachWaterQualitySensor(data.beach)]
+    entities.append(GroupsSensor(entry))
     for source in data.sources:
         if source.source != SOURCE_PARKING:
             entities.extend(
@@ -156,7 +174,7 @@ class ParkingSensor(VilleLAssomptionEntity[VilleLAssomptionCoordinator], SensorE
 
     def __init__(self, coordinator: VilleLAssomptionCoordinator) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, "stationnement_nuit")
+        super().__init__(coordinator, "stationnement_nuit", device=DEVICE_PARKING)
 
     @property
     def native_value(self) -> str:
@@ -174,7 +192,7 @@ class NoticeSensor(VilleLAssomptionEntity[VilleLAssomptionCoordinator], SensorEn
 
     def __init__(self, coordinator: VilleLAssomptionCoordinator) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, "avis_accueil")
+        super().__init__(coordinator, "avis_accueil", device=DEVICE_PARKING)
 
     @property
     def native_value(self) -> str | None:
@@ -204,7 +222,9 @@ class CollectionDaysSensor(KeptDataEntity[CalendarCoordinator], SensorEntity):
 
     def __init__(self, coordinator: CalendarCoordinator, kind: str) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, f"prochaine_collecte_{kind}")
+        super().__init__(
+            coordinator, f"prochaine_collecte_{kind}", device=DEVICE_COLLECTION.format(kind=kind)
+        )
         self.kind = kind
 
     @property
@@ -240,7 +260,7 @@ class NextTaxPaymentSensor(KeptDataEntity[TaxesCoordinator], SensorEntity):
 
     def __init__(self, coordinator: TaxesCoordinator) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, "prochain_versement_taxes")
+        super().__init__(coordinator, "prochain_versement_taxes", device=DEVICE_TAXES)
 
     @property
     def native_value(self) -> int | None:
@@ -261,6 +281,75 @@ class NextTaxPaymentSensor(KeptDataEntity[TaxesCoordinator], SensorEntity):
         }
 
 
+def beach_attributes(coordinator: BeachCoordinator) -> dict[str, Any]:
+    """Ce que la Ville écrit sur la plage."""
+    beach = coordinator.data
+    return {
+        "surveillance": beach.supervision if beach else None,
+        "horaire": beach.hours if beach else None,
+        "mise_a_jour": beach.updated if beach else None,
+        "texte": beach.text if beach else None,
+        "page": BEACH_PAGE_URL,
+    }
+
+
+class BeachStatusSensor(KeptDataEntity[BeachCoordinator], SensorEntity):
+    """État de la plage écrit par la Ville (ex. « Accessible »). Vide hors saison si rien n'est écrit."""
+
+    def __init__(self, coordinator: BeachCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "plage_etat", device=DEVICE_BEACH)
+
+    @property
+    def native_value(self) -> str | None:
+        """L'état écrit par la Ville."""
+        beach = self.coordinator.data
+        return beach.status[:MAX_STATE_LENGTH] if beach and beach.status else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Surveillance, horaire, mise à jour et texte."""
+        return beach_attributes(self.coordinator)
+
+
+class BeachWaterQualitySensor(KeptDataEntity[BeachCoordinator], SensorEntity):
+    """Cote de qualité de l'eau de la plage : A excellente, B bonne, C passable, D polluée."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = WATER_QUALITIES
+
+    def __init__(self, coordinator: BeachCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "plage_qualite_eau", device=DEVICE_BEACH)
+
+    @property
+    def native_value(self) -> str | None:
+        """La cote, en minuscule."""
+        return self.coordinator.data.quality if self.coordinator.data else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """La cote telle qu'écrite par la Ville et l'heure de la mise à jour."""
+        beach = self.coordinator.data
+        return {
+            "texte": beach.quality_text if beach else None,
+            "mise_a_jour": beach.updated if beach else None,
+        }
+
+
+class GroupsSensor(VilleLAssomptionStaticEntity, SensorEntity):
+    """Nombre de groupes activés dans les options, avec chaque groupe en attribut."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, entry: VilleLAssomptionConfigEntry) -> None:
+        """Prépare le capteur."""
+        super().__init__(entry, "groupes_actives", None)
+        groups = entry.runtime_data.groups
+        self._attr_native_value = len(groups)
+        self._attr_extra_state_attributes = {group: group in groups for group in GROUP_DEFAULTS}
+
+
 class AlertCountSensor(VilleLAssomptionEntity[AlertsCoordinator], SensorEntity):
     """Nombre d'alertes Info-Travaux en cours, avec la liste en attribut."""
 
@@ -268,7 +357,7 @@ class AlertCountSensor(VilleLAssomptionEntity[AlertsCoordinator], SensorEntity):
 
     def __init__(self, coordinator: AlertsCoordinator) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, "alertes_en_cours")
+        super().__init__(coordinator, "alertes_en_cours", device=DEVICE_ALERTS)
 
     @property
     def native_value(self) -> int:
@@ -292,7 +381,7 @@ class LatestAlertSensor(VilleLAssomptionEntity[AlertsCoordinator], SensorEntity)
 
     def __init__(self, coordinator: AlertsCoordinator) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, "derniere_alerte")
+        super().__init__(coordinator, "derniere_alerte", device=DEVICE_ALERTS)
 
     @property
     def native_value(self) -> str | None:
@@ -314,7 +403,7 @@ class LatestNewsSensor(KeptDataEntity[NewsCoordinator], SensorEntity):
 
     def __init__(self, coordinator: NewsCoordinator) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, "derniere_nouvelle")
+        super().__init__(coordinator, "derniere_nouvelle", device=DEVICE_NEWS)
 
     @property
     def native_value(self) -> str | None:
@@ -342,7 +431,7 @@ class RinkSensor(VilleLAssomptionEntity[RinksCoordinator], SensorEntity):
 
     def __init__(self, coordinator: RinksCoordinator, key: str, name: str) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, f"patinoire_{key}", "patinoire")
+        super().__init__(coordinator, f"patinoire_{key}", "patinoire", device=DEVICE_RINKS)
         self.key = key
         self._attr_translation_placeholders = {"nom": name}
 
