@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "description": "Ajoute l'état du stationnement de nuit, les calendriers des collectes, les alertes d'eau et de travaux et les nouvelles de la Ville de L'Assomption (Québec). Vérifiez votre secteur de collecte.",
+        "description": "Ajoute les données publiques de la Ville de L'Assomption (Québec) : stationnement de nuit, collectes, alertes Info-Travaux, calendriers, nouvelles et taxes. D'autres groupes (arrosage, écoparc, bibliothèque, patinoires…) s'activent ensuite dans les options. Vérifiez votre secteur de collecte.",
         "data": {
           "secteur": "Secteur de collecte"
         },

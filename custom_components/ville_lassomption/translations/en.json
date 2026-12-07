@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "description": "Adds the night parking status, the collection calendars, the water and roadwork alerts and the news of the Ville de L'Assomption (Québec). Check your collection sector.",
+        "description": "Adds the public data of the Ville de L'Assomption (Québec): night parking, collections, Info-Travaux alerts, calendars, news and taxes. More groups (lawn watering, ecopark, library, rinks…) can be turned on later in the options. Check your collection sector.",
         "data": {
           "secteur": "Collection sector"
         },
