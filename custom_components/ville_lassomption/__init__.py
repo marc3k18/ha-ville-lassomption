@@ -99,9 +99,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
 
     # Les autres sources sont lues après la mise en place : une source en panne ne bloque rien.
     others = [source for source in data.sources if source is not parking]
-    entry.async_create_task(
-        hass, asyncio.gather(*(source.async_refresh() for source in others)), "ville_lassomption_sources"
-    )
+
+    async def _read_others() -> None:
+        await asyncio.gather(*(source.async_refresh() for source in others))
+
+    entry.async_create_task(hass, _read_others(), "ville_lassomption_sources")
     return True
 
 
