@@ -6,7 +6,7 @@ from homeassistant.components.event import EventEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import EVENT_NEW_ALERT
+from .const import DEVICE_ALERTS, EVENT_NEW_ALERT
 from .coordinator import AlertsCoordinator, VilleLAssomptionConfigEntry
 from .entity import VilleLAssomptionEntity
 
@@ -18,8 +18,9 @@ async def async_setup_entry(
     entry: VilleLAssomptionConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Ajoute l'entité d'événement."""
-    async_add_entities([NewAlertEvent(entry.runtime_data.alerts)])
+    """Ajoute l'entité d'événement, si les alertes sont activées."""
+    if (alerts := entry.runtime_data.alerts) is not None:
+        async_add_entities([NewAlertEvent(alerts)])
 
 
 class NewAlertEvent(VilleLAssomptionEntity[AlertsCoordinator], EventEntity):
@@ -29,7 +30,7 @@ class NewAlertEvent(VilleLAssomptionEntity[AlertsCoordinator], EventEntity):
 
     def __init__(self, coordinator: AlertsCoordinator) -> None:
         """Prépare l'entité."""
-        super().__init__(coordinator, EVENT_NEW_ALERT)
+        super().__init__(coordinator, EVENT_NEW_ALERT, device=DEVICE_ALERTS)
         self._fired: set[str] = set()
 
     @callback

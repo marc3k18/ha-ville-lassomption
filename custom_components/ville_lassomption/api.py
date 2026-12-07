@@ -14,19 +14,23 @@ import aiohttp
 from .city import (
     ALERT_FIELDS,
     Alert,
+    Beach,
     CityEvent,
     NewsItem,
     Rink,
     parse_alerts,
+    parse_beach,
     parse_calendar,
     parse_news,
     parse_rinks,
+    parse_taxes,
     sector_found,
 )
 from .const import (
     ALERT_ZONES_URL,
     ALERTS_URL,
     BASE_URL,
+    BEACH_DATA_URL,
     CALENDAR_MAX_MONTHS,
     CALENDAR_URL,
     NEWS_URL,
@@ -42,6 +46,7 @@ from .const import (
     RINKS_URL,
     SECTOR_LAYERS,
     SECTORS_URL,
+    TAXES_URL,
 )
 from .parser import Notice, parse_response
 
@@ -191,6 +196,26 @@ class VilleLAssomptionClient:
         except ValueError as err:
             raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
         return item, timer.reading(RESULT_OK)
+
+    async def async_read_beach(self) -> tuple[Beach, Reading]:
+        """Lit l'état de la plage du parc Léo-Jacques. Hors saison, rien n'est écrit : pas une erreur."""
+        timer = _Timer()
+        data = await self._fetch_json(timer, BEACH_DATA_URL, {})
+        try:
+            beach = parse_beach(data)
+        except ValueError as err:
+            raise timer.bad_answer(err, json.dumps(data)[:RAW_MAX_LENGTH]) from err
+        return beach, timer.reading(RESULT_OK if beach.published else RESULT_NO_NOTICE)
+
+    async def async_read_taxes(self) -> tuple[list[CityEvent], Reading]:
+        """Lit les échéances des taxes municipales."""
+        timer = _Timer()
+        body = await self._fetch(timer, TAXES_URL)
+        try:
+            events = parse_taxes(body, TAXES_URL)
+        except ValueError as err:
+            raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
+        return events, timer.reading(RESULT_OK)
 
     async def async_read_alerts(
         self, home: tuple[float, float] | None, tz: tzinfo

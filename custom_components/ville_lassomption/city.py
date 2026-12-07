@@ -1,4 +1,4 @@
-"""Logique pure : calendrier et collectes, nouvelles, alertes Info-Travaux et patinoires.
+"""Logique pure : calendrier et collectes, nouvelles, alertes Info-Travaux, patinoires et taxes.
 
 Ce module n'importe pas Home Assistant, pour pouvoir le tester seul.
 """
@@ -6,7 +6,7 @@ Ce module n'importe pas Home Assistant, pour pouvoir le tester seul.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 import html
 import math
 import re
@@ -133,6 +133,120 @@ def parse_calendar(page: str, year: int, month: int) -> list[CityEvent]:
         kind, sector = classify(title)
         events.append(CityEvent(day, title, url, kind, sector))
     return events
+
+
+# Taxes municipales et licence pour chien.
+
+KIND_TAX_PAYMENT = "versement_taxes"
+KIND_TAX_MAILING = "envoi_taxes"
+KIND_DOG_LICENCE = "licence_chien"
+
+_INSTALLMENT_RE = re.compile(r"\b(\d)\s*(?:ER|E|EME|IEME)\s+VERSEMENT\s*:\s*(.*\d{4})")
+_MAILING_RE = re.compile(r"MISE A LA POSTE DES COMPTES DE TAXES\s*:\s*(.*\d{4})")
+
+
+def _ordinal(number: int) -> str:
+    """Ex. : « 1er », « 2e »."""
+    return "1er" if number == 1 else f"{number}e"
+
+
+def parse_taxes(page: str, url: str | None) -> list[CityEvent]:
+    """Échéances des versements et envoi des comptes, sur la page Paiement de taxes."""
+    events: list[CityEvent] = []
+    for line in html_to_text(page).split("\n"):
+        text = normalize(line)
+        if match := _INSTALLMENT_RE.search(text):
+            day = parse_french_date(match[2])
+            if day is not None:
+                title = f"Taxes municipales : {_ordinal(int(match[1]))} versement"
+                events.append(CityEvent(day, title, url, KIND_TAX_PAYMENT))
+        elif match := _MAILING_RE.search(text):
+            day = parse_french_date(match[1])
+            if day is not None:
+                events.append(CityEvent(day, "Taxes municipales : envoi des comptes", url, KIND_TAX_MAILING))
+    if not any(event.kind == KIND_TAX_PAYMENT for event in events):
+        raise ValueError("La page des taxes n'a pas de date de versement")
+    return sorted(events, key=lambda event: event.day)
+
+
+def dog_licence_events(year: int, url: str | None) -> list[CityEvent]:
+    """Règle fixe de la Ville : renouvellement le 1er janvier, prix doublé à partir du 1er mars."""
+    last_day = date(year, 3, 1) - timedelta(days=1)
+    return [
+        CityEvent(date(year, 1, 1), "Licence pour chien : renouvellement", url, KIND_DOG_LICENCE),
+        CityEvent(last_day, "Licence pour chien : dernier jour au prix normal", url, KIND_DOG_LICENCE),
+    ]
+
+
+# Plage du parc Léo-Jacques (récit ArcGIS « Loisirs estivaux »).
+
+# Cote de qualité de l'eau des plages au Québec (Environnement-Plage) : A excellente à D polluée.
+WATER_QUALITIES = ["a", "b", "c", "d"]
+
+
+@dataclass(frozen=True)
+class Beach:
+    """L'état de la plage tel que la Ville l'écrit. Tout est None hors saison si rien n'est écrit."""
+
+    status: str | None
+    quality: str | None
+    quality_text: str | None
+    supervision: str | None
+    hours: str | None
+    updated: str | None
+    text: str | None
+
+    @property
+    def supervised(self) -> bool:
+        """Vrai quand la baignade est surveillée (la Ville écrit « surveillance terminée » hors saison)."""
+        if not self.published:
+            return False
+        return self.supervision is None or "TERMIN" not in normalize(self.supervision)
+
+    @property
+    def published(self) -> bool:
+        """Vrai si la Ville a écrit un état de la plage."""
+        return self.status is not None or self.quality_text is not None
+
+
+def _after(label: str, lines: list[str]) -> str | None:
+    """La valeur écrite après « label : » sur une des lignes."""
+    for line in lines:
+        if match := re.match(rf"{label}\s*:\s*(.+)", normalize(line)):
+            # Garder la casse et les accents d'origine : couper la ligne d'origine au même endroit.
+            start = len(line) - len(line.lstrip())
+            original = line[start:].split(":", 1)[1].strip()
+            return original or match[1]
+    return None
+
+
+def parse_beach(data: Any) -> Beach:
+    """État de la plage dans les données du récit ArcGIS."""
+    if not isinstance(data, dict) or not isinstance(data.get("nodes"), dict):
+        raise ValueError("Le récit ArcGIS n'a pas de contenu")
+    block = None
+    for node in data["nodes"].values():
+        text = node.get("data", {}).get("text") if isinstance(node, dict) else None
+        if isinstance(text, str) and "ETAT DE LA PLAGE" in normalize(text):
+            block = html_to_text(text.replace("\n", "<br>"))
+            break
+    if block is None:
+        return Beach(None, None, None, None, None, None, None)
+    lines = [line for line in block.split("\n") if line.strip()]
+    quality_text = _after("QUALITE DE L'EAU", lines)
+    quality = None
+    if quality_text and (match := re.match(r"([A-D])\b", normalize(quality_text))):
+        quality = match[1].lower()
+    supervision = next((line.strip() for line in lines if "SURVEILLANCE" in normalize(line)), None)
+    return Beach(
+        status=_after("ETAT DE LA PLAGE", lines),
+        quality=quality,
+        quality_text=quality_text,
+        supervision=supervision,
+        hours=_after("HORAIRE", lines),
+        updated=_after("MISE A JOUR", lines),
+        text=block,
+    )
 
 
 # Nouvelles.

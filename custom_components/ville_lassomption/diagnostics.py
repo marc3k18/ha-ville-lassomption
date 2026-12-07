@@ -16,20 +16,26 @@ async def async_get_config_entry_diagnostics(
     """Dernière lecture de chaque source, avis, décision et résumé des données."""
     data = entry.runtime_data
     coordinator = data.parking
-    state = coordinator.parking
-    calendar = data.calendar.data
+    parking: dict[str, Any] = {}
+    if coordinator is not None:
+        state = coordinator.parking
+        parking = {
+            **coordinator.diagnostics(),
+            "notice": asdict(coordinator.data) if coordinator.data else None,
+            "parking": {
+                "status": state.status,
+                "source": state.source,
+                "reason": state.reason,
+                "night": state.night.isoformat(),
+                "notice_night": state.notice_night.isoformat() if state.notice_night else None,
+            },
+        }
+    calendar = data.calendar.data if data.calendar else None
     return {
-        **coordinator.diagnostics(),
-        "notice": asdict(coordinator.data) if coordinator.data else None,
-        "parking": {
-            "status": state.status,
-            "source": state.source,
-            "reason": state.reason,
-            "night": state.night.isoformat(),
-            "notice_night": state.notice_night.isoformat() if state.notice_night else None,
-        },
+        **parking,
         "options": dict(entry.options),
-        "sector": data.calendar.sector,
+        "groups": sorted(data.groups),
+        "sector": data.calendar.sector if data.calendar else None,
         "sources": {source.source: source.diagnostics() for source in data.sources},
         "calendar": (
             {
@@ -40,6 +46,7 @@ async def async_get_config_entry_diagnostics(
             if calendar
             else None
         ),
-        "alerts": [asdict(alert) for alert in data.alerts.data or []],
-        "news": asdict(data.news.data) if data.news.data else None,
+        "alerts": [asdict(alert) for alert in data.alerts.data or []] if data.alerts else None,
+        "news": asdict(data.news.data) if data.news and data.news.data else None,
+        "taxes": [asdict(event) for event in data.taxes.data or []] if data.taxes else None,
     }

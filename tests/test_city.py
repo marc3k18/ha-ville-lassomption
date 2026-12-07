@@ -9,9 +9,12 @@ from custom_components.ville_lassomption.city import (
     KIND_ACTIVITY,
     KIND_BULKY,
     KIND_COUNCIL,
+    KIND_DOG_LICENCE,
     KIND_GARBAGE,
     KIND_ORGANIC,
     KIND_RECYCLING,
+    KIND_TAX_MAILING,
+    KIND_TAX_PAYMENT,
     KIND_YARD,
     RINK_CLOSED,
     RINK_OPEN,
@@ -20,6 +23,7 @@ from custom_components.ville_lassomption.city import (
     classify,
     clean_text,
     distance_m,
+    dog_licence_events,
     french_date,
     french_datetime,
     html_to_text,
@@ -28,6 +32,7 @@ from custom_components.ville_lassomption.city import (
     parse_french_date,
     parse_news,
     parse_rinks,
+    parse_taxes,
     point_in_rings,
     sector_found,
 )
@@ -354,3 +359,38 @@ def test_parse_rinks() -> None:
     assert rinks[4].address is None
     with pytest.raises(ValueError, match="sans fiches"):
         parse_rinks({1: {}})
+
+
+TAXES_PAGE = (
+    "<h2>Envoi du compte de taxes municipales</h2><p>Les dates d&rsquo;&eacute;ch&eacute;ance pour "
+    "l&rsquo;ann&eacute;e 2026 sont les suivantes :</p><ul>"
+    '<li><span style="text-decoration: line-through;">1<sup>er</sup> versement : '
+    "le mercredi 25 f&eacute;vrier 2026</span></li>"
+    "<li>2<sup>e</sup> versement : le mercredi 22 avril 2026</li>"
+    "<li>3<sup>e</sup> versement : le mercredi 31 juin 2026</li></ul>"
+    '<span style="font-weight: bold;">Mise à la poste des comptes de taxes : 22 janvier 2026</span><br>'
+)
+
+
+def test_parse_taxes() -> None:
+    events = parse_taxes(TAXES_PAGE, "page")
+    assert [(event.day, event.title, event.kind) for event in events] == [
+        (date(2026, 1, 22), "Taxes municipales : envoi des comptes", KIND_TAX_MAILING),
+        (date(2026, 2, 25), "Taxes municipales : 1er versement", KIND_TAX_PAYMENT),
+        (date(2026, 4, 22), "Taxes municipales : 2e versement", KIND_TAX_PAYMENT),
+    ]
+    assert events[0].url == "page"
+
+
+def test_parse_taxes_without_payment() -> None:
+    with pytest.raises(ValueError, match="versement"):
+        parse_taxes("<p>Mise à la poste des comptes de taxes : 31 janvier 2026</p>", None)
+
+
+def test_dog_licence_events() -> None:
+    events = dog_licence_events(2027, "page")
+    assert [(event.day, event.kind) for event in events] == [
+        (date(2027, 1, 1), KIND_DOG_LICENCE),
+        (date(2027, 2, 28), KIND_DOG_LICENCE),
+    ]
+    assert dog_licence_events(2028, None)[1].day == date(2028, 2, 29)

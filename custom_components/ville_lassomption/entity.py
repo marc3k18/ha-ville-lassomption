@@ -6,31 +6,60 @@ from typing import Any
 
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import BASE_URL, DOMAIN, NAME
-from .coordinator import SourceCoordinator
+from .coordinator import SourceCoordinator, VilleLAssomptionConfigEntry
+
+
+def device_info(entry: VilleLAssomptionConfigEntry, device: str | None) -> DeviceInfo:
+    """L'appareil Ville de L'Assomption (technique), ou l'appareil d'un groupe relié à lui."""
+    main = (DOMAIN, entry.entry_id)
+    common = DeviceInfo(manufacturer=NAME, entry_type=DeviceEntryType.SERVICE, configuration_url=BASE_URL)
+    if device is None:
+        return DeviceInfo(**common, identifiers={main}, name=NAME, model="Site web")
+    return DeviceInfo(
+        **common,
+        identifiers={(DOMAIN, f"{entry.entry_id}_{device}")},
+        translation_key=device,
+        via_device=main,
+    )
+
+
+def _describe(
+    entity: Entity, entry: VilleLAssomptionConfigEntry, key: str, translation_key: str, device: str | None
+) -> None:
+    """Identifiant, nom traduit et appareil communs à toutes les entités."""
+    entry.runtime_data.entity_keys.add(key)
+    entry.runtime_data.device_keys.add(device)
+    entity._attr_unique_id = f"{entry.entry_id}_{key}"
+    entity._attr_translation_key = translation_key
+    entity._attr_device_info = device_info(entry, device)
 
 
 class VilleLAssomptionEntity[C: SourceCoordinator[Any]](CoordinatorEntity[C]):
-    """Une entité du service Ville de L'Assomption."""
+    """Une entité du service Ville de L'Assomption, liée à une source lue."""
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: C, key: str, translation_key: str | None = None) -> None:
-        """Prépare l'entité."""
+    def __init__(
+        self, coordinator: C, key: str, translation_key: str | None = None, *, device: str | None = None
+    ) -> None:
+        """Prépare l'entité. Sans appareil, elle va dans l'appareil technique Ville de L'Assomption."""
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_{key}"
-        self._attr_translation_key = translation_key or key
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name=NAME,
-            manufacturer=NAME,
-            model="Site web",
-            entry_type=DeviceEntryType.SERVICE,
-            configuration_url=BASE_URL,
-        )
+        _describe(self, coordinator.config_entry, key, translation_key or key, device)
+
+
+class VilleLAssomptionStaticEntity(Entity):
+    """Une entité qui ne lit rien sur le site (règle fixe de la Ville)."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, entry: VilleLAssomptionConfigEntry, key: str, device: str | None) -> None:
+        """Prépare l'entité."""
+        _describe(self, entry, key, key, device)
 
 
 class VilleLAssomptionDiagnosticEntity[C: SourceCoordinator[Any]](VilleLAssomptionEntity[C]):

@@ -26,10 +26,10 @@ import voluptuous as vol
 from .api import VilleLAssomptionClient, VilleLAssomptionError
 from .const import (
     CONF_RADIUS,
-    CONF_RINKS,
     CONF_SECTOR,
     DEFAULT_RADIUS,
     DOMAIN,
+    GROUP_DEFAULTS,
     NAME,
     SECTORS,
 )
@@ -39,13 +39,16 @@ SECTOR_SELECTOR = SelectSelector(
 )
 OPTIONS_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_SECTOR): SECTOR_SELECTOR,
+        **{
+            vol.Required(group, default=default): BooleanSelector()
+            for group, default in GROUP_DEFAULTS.items()
+        },
+        vol.Optional(CONF_SECTOR): SECTOR_SELECTOR,
         vol.Required(CONF_RADIUS, default=DEFAULT_RADIUS): NumberSelector(
             NumberSelectorConfig(
                 min=100, max=5000, step=50, unit_of_measurement="m", mode=NumberSelectorMode.BOX
             )
         ),
-        vol.Required(CONF_RINKS, default=False): BooleanSelector(),
     }
 )
 
@@ -83,9 +86,9 @@ class VilleLAssomptionConfigFlow(ConfigFlow, domain=DOMAIN):
                     title=NAME,
                     data={},
                     options={
+                        **GROUP_DEFAULTS,
                         CONF_SECTOR: user_input[CONF_SECTOR],
                         CONF_RADIUS: DEFAULT_RADIUS,
-                        CONF_RINKS: False,
                     },
                 )
 
@@ -109,7 +112,7 @@ class VilleLAssomptionConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class VilleLAssomptionOptionsFlow(OptionsFlowWithReload):
-    """Secteur de collecte, rayon des alertes et patinoires."""
+    """Groupes activés, secteur de collecte et rayon des alertes."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Le seul écran des options."""

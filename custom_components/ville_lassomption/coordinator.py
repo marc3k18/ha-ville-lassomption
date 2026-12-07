@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 import logging
 from typing import Any
@@ -14,22 +15,27 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import CalendarData, Reading, VilleLAssomptionClient, VilleLAssomptionError
-from .city import SECTOR_KINDS, Alert, CityEvent, NewsItem, Rink
+from .city import KIND_TAX_PAYMENT, SECTOR_KINDS, Alert, Beach, CityEvent, NewsItem, Rink
 from .const import (
     ALERTS_INTERVAL,
+    BEACH_INTERVAL,
     CALENDAR_INTERVAL,
     CONF_RADIUS,
     DEFAULT_RADIUS,
     DOMAIN,
+    GROUP_DEFAULTS,
     ISSUE_BAD_ANSWER,
     NEWS_INTERVAL,
     RESULT_BAD_ANSWER,
     RINKS_INTERVAL,
     SOURCE_ALERTS,
+    SOURCE_BEACH,
     SOURCE_CALENDAR,
     SOURCE_NEWS,
     SOURCE_PARKING,
     SOURCE_RINKS,
+    SOURCE_TAXES,
+    TAXES_INTERVAL,
     UPDATE_INTERVAL,
 )
 from .parser import Notice, ParkingState, parking_state
@@ -37,6 +43,11 @@ from .parser import Notice, ParkingState, parking_state
 _LOGGER = logging.getLogger(__name__)
 
 type VilleLAssomptionConfigEntry = ConfigEntry[VilleLAssomptionData]
+
+
+def enabled_groups(options: Mapping[str, Any]) -> frozenset[str]:
+    """Les groupes activés. Une entrée d'avant les groupes prend les valeurs par défaut."""
+    return frozenset(group for group, default in GROUP_DEFAULTS.items() if options.get(group, default))
 
 
 class SourceCoordinator[T](DataUpdateCoordinator[T]):
@@ -167,10 +178,12 @@ class CalendarCoordinator(SourceCoordinator[CalendarData]):
         entry: VilleLAssomptionConfigEntry,
         client: VilleLAssomptionClient,
         sector: str | None,
+        kinds: tuple[str, ...],
     ) -> None:
-        """Prépare le coordinateur."""
+        """Prépare le coordinateur pour les types d'événements des groupes activés."""
         super().__init__(hass, entry, client, SOURCE_CALENDAR, CALENDAR_INTERVAL)
         self.sector = sector
+        self.kinds = kinds
 
     async def _async_fetch(self) -> tuple[CalendarData, Reading]:
         """Va chercher les mois publiés."""
@@ -250,6 +263,47 @@ class NewsCoordinator(SourceCoordinator[NewsItem]):
         return await self.client.async_read_news()
 
 
+class TaxesCoordinator(SourceCoordinator[list[CityEvent]]):
+    """Lit les échéances des taxes municipales deux fois par jour."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_TAXES, TAXES_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[list[CityEvent], Reading]:
+        """Va chercher les échéances."""
+        return await self.client.async_read_taxes()
+
+    def next_payment(self, today: date) -> CityEvent | None:
+        """Le prochain versement, aujourd'hui compris."""
+        return next(
+            (e for e in self.data or [] if e.kind == KIND_TAX_PAYMENT and e.day >= today),
+            None,
+        )
+
+
+class BeachCoordinator(SourceCoordinator[Beach]):
+    """Lit l'état de la plage du parc Léo-Jacques chaque heure."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_BEACH, BEACH_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[Beach, Reading]:
+        """Va chercher l'état de la plage."""
+        return await self.client.async_read_beach()
+
+
 class RinksCoordinator(SourceCoordinator[list[Rink]]):
     """Lit l'état des patinoires extérieures aux 30 minutes."""
 
@@ -273,18 +327,31 @@ class RinksCoordinator(SourceCoordinator[list[Rink]]):
 
 @dataclass
 class VilleLAssomptionData:
-    """Les coordinateurs d'une entrée."""
+    """Les coordinateurs d'une entrée : None quand le groupe est désactivé."""
 
-    parking: VilleLAssomptionCoordinator
-    calendar: CalendarCoordinator
-    alerts: AlertsCoordinator
-    news: NewsCoordinator
+    parking: VilleLAssomptionCoordinator | None = None
+    calendar: CalendarCoordinator | None = None
+    alerts: AlertsCoordinator | None = None
+    news: NewsCoordinator | None = None
     rinks: RinksCoordinator | None = None
+    taxes: TaxesCoordinator | None = None
+    beach: BeachCoordinator | None = None
+    # Groupes activés (options), clés des entités et des appareils créés, pour retirer ceux des groupes
+    # désactivés.
+    groups: frozenset[str] = frozenset()
+    entity_keys: set[str] = field(default_factory=set)
+    device_keys: set[str | None] = field(default_factory=set)
 
     @property
     def sources(self) -> list[SourceCoordinator[Any]]:
-        """Toutes les sources lues."""
-        found: list[SourceCoordinator[Any]] = [self.parking, self.calendar, self.alerts, self.news]
-        if self.rinks is not None:
-            found.append(self.rinks)
-        return found
+        """Les sources lues."""
+        found: list[SourceCoordinator[Any] | None] = [
+            self.parking,
+            self.calendar,
+            self.alerts,
+            self.news,
+            self.rinks,
+            self.taxes,
+            self.beach,
+        ]
+        return [source for source in found if source is not None]

@@ -10,10 +10,15 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ville_lassomption.api import Reading, VilleLAssomptionError
 from custom_components.ville_lassomption.const import (
+    CONF_ALERTS,
+    CONF_COLLECTIONS,
+    CONF_DOG_LICENCE,
     CONF_RADIUS,
     CONF_RINKS,
     CONF_SECTOR,
+    CONF_TAXES,
     DOMAIN,
+    GROUP_DEFAULTS,
     NAME,
     RESULT_UNREACHABLE,
 )
@@ -52,7 +57,10 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == NAME
     assert result["data"] == {}
-    assert result["options"] == {CONF_SECTOR: "ouest", CONF_RADIUS: 500, CONF_RINKS: False}
+    assert result["options"] == {**GROUP_DEFAULTS, CONF_SECTOR: "ouest", CONF_RADIUS: 500}
+    assert result["options"][CONF_RINKS] is False
+    assert result["options"][CONF_DOG_LICENCE] is False
+    assert result["options"][CONF_TAXES] is True
 
 
 async def test_user_flow_sector_not_found(hass: HomeAssistant) -> None:
@@ -81,12 +89,15 @@ async def test_options_flow(
     result = await hass.config_entries.options.async_init(mock_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_SECTOR: "ouest", CONF_RADIUS: 1000, CONF_RINKS: True}
-    )
+    # Les groupes d'une entrée d'avant les groupes sont proposés avec leurs valeurs par défaut.
+    suggested = {key.schema: key.default() for key in result["data_schema"].schema if callable(key.default)}
+    assert suggested[CONF_TAXES] is True
+    assert suggested[CONF_RINKS] is False
+    choice = {**GROUP_DEFAULTS, CONF_RINKS: True, CONF_SECTOR: "ouest", CONF_RADIUS: 1000}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], choice)
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_entry.options == {CONF_SECTOR: "ouest", CONF_RADIUS: 1000, CONF_RINKS: True}
+    assert mock_entry.options == choice
 
     # Rechargée avec les nouvelles options.
     data = mock_entry.runtime_data
@@ -94,3 +105,21 @@ async def test_options_flow(
     assert data.alerts.radius == 1000
     assert data.rinks is not None
     assert mock_sources.rinks.call_count == 1
+
+
+async def test_options_without_sector(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, mock_read: AsyncMock, mock_sources: SimpleNamespace
+) -> None:
+    """Sans les collectes, le secteur n'est pas demandé."""
+    mock_sources.sector.return_value = None
+    mock_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    choice = {**GROUP_DEFAULTS, CONF_COLLECTIONS: False, CONF_ALERTS: False, CONF_RADIUS: 500}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], choice)
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_SECTOR not in mock_entry.options
+    assert mock_entry.runtime_data.alerts is None

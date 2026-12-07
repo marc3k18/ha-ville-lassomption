@@ -8,20 +8,38 @@ import logging
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_change
 
 from .api import VilleLAssomptionClient, VilleLAssomptionError
-from .const import CONF_RINKS, CONF_SECTOR, DOMAIN, ISSUE_NO_SECTOR
+from .city import COLLECTION_KINDS, KIND_ACTIVITY, KIND_COUNCIL
+from .const import (
+    CONF_ALERTS,
+    CONF_BEACH,
+    CONF_CITY_CALENDARS,
+    CONF_COLLECTIONS,
+    CONF_NEWS,
+    CONF_PARKING,
+    CONF_RINKS,
+    CONF_SECTOR,
+    CONF_TAXES,
+    DEVICE_RINKS,
+    DOMAIN,
+    ISSUE_BAD_ANSWER,
+    ISSUE_NO_SECTOR,
+)
 from .coordinator import (
     AlertsCoordinator,
+    BeachCoordinator,
     CalendarCoordinator,
     NewsCoordinator,
     RinksCoordinator,
+    TaxesCoordinator,
     VilleLAssomptionConfigEntry,
     VilleLAssomptionCoordinator,
     VilleLAssomptionData,
+    enabled_groups,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,6 +51,8 @@ PLATFORMS = [
     Platform.EVENT,
     Platform.SENSOR,
 ]
+# Les patinoires sont ajoutées à mesure qu'elles apparaissent sur la carte.
+RINK_PREFIX = "patinoire_"
 
 
 async def _async_sector(
@@ -61,41 +81,94 @@ async def _async_sector(
     return sector
 
 
+def _calendar_kinds(groups: frozenset[str]) -> tuple[str, ...]:
+    """Les types d'événements du calendrier de la Ville dont on a besoin."""
+    kinds: tuple[str, ...] = ()
+    if CONF_COLLECTIONS in groups:
+        kinds += COLLECTION_KINDS
+    if CONF_CITY_CALENDARS in groups:
+        kinds += (KIND_COUNCIL, KIND_ACTIVITY)
+    return kinds
+
+
+@callback
+def _remove_old_entities(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> None:
+    """Retire les entités et les appareils des groupes désactivés."""
+    data = entry.runtime_data
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_"
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        key = entity.unique_id.removeprefix(prefix)
+        if key in data.entity_keys or (CONF_RINKS in data.groups and key.startswith(RINK_PREFIX)):
+            continue
+        registry.async_remove(entity.entity_id)
+
+    # Les appareils des groupes désactivés. L'appareil des patinoires apparaît avec la première patinoire.
+    devices = dr.async_get(hass)
+    wanted = {(DOMAIN, f"{prefix}{key}" if key else entry.entry_id) for key in data.device_keys}
+    if CONF_RINKS in data.groups:
+        wanted.add((DOMAIN, f"{prefix}{DEVICE_RINKS}"))
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if not device.identifiers & wanted:
+            devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> bool:
     """Mise en place à partir d'une entrée de configuration."""
+    groups = enabled_groups(entry.options)
     client = VilleLAssomptionClient(async_get_clientsession(hass))
-    parking = VilleLAssomptionCoordinator(hass, entry, client)
-    await parking.async_config_entry_first_refresh()
 
-    sector = await _async_sector(hass, entry, client)
+    parking = None
+    if CONF_PARKING in groups:
+        parking = VilleLAssomptionCoordinator(hass, entry, client)
+        await parking.async_config_entry_first_refresh()
+    else:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_BAD_ANSWER)
+
+    calendar = None
+    if kinds := _calendar_kinds(groups):
+        sector = await _async_sector(hass, entry, client) if CONF_COLLECTIONS in groups else None
+        calendar = CalendarCoordinator(hass, entry, client, sector, kinds)
+    if CONF_COLLECTIONS not in groups:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_NO_SECTOR)
+
     data = VilleLAssomptionData(
         parking=parking,
-        calendar=CalendarCoordinator(hass, entry, client, sector),
-        alerts=AlertsCoordinator(hass, entry, client),
-        news=NewsCoordinator(hass, entry, client),
-        rinks=RinksCoordinator(hass, entry, client) if entry.options.get(CONF_RINKS) else None,
+        calendar=calendar,
+        alerts=AlertsCoordinator(hass, entry, client) if CONF_ALERTS in groups else None,
+        news=NewsCoordinator(hass, entry, client) if CONF_NEWS in groups else None,
+        rinks=RinksCoordinator(hass, entry, client) if CONF_RINKS in groups else None,
+        taxes=TaxesCoordinator(hass, entry, client) if CONF_TAXES in groups else None,
+        beach=BeachCoordinator(hass, entry, client) if CONF_BEACH in groups else None,
+        groups=groups,
     )
     entry.runtime_data = data
 
     @callback
     def _night_changed(_now: datetime) -> None:
         """À minuit et à 6 h, la décision change sans nouvelle lecture du site."""
-        parking.async_update_listeners()
+        if data.parking is not None:
+            data.parking.async_update_listeners()
 
     @callback
     def _new_day(_now: datetime) -> None:
-        """À minuit, « demain » devient « aujourd'hui » pour les collectes."""
-        data.calendar.async_update_listeners()
+        """À minuit, « demain » devient « aujourd'hui » et les jours restants baissent."""
+        for source in (data.calendar, data.taxes):
+            if source is not None:
+                source.async_update_listeners()
 
     async def _notice_time(_now: datetime) -> None:
         """À 16 h 30, l'avis du soir est publié : lecture tout de suite."""
-        await parking.async_request_refresh()
+        if data.parking is not None:
+            await data.parking.async_request_refresh()
 
-    entry.async_on_unload(async_track_time_change(hass, _night_changed, hour=[0, 6], minute=0, second=1))
+    if parking is not None:
+        entry.async_on_unload(async_track_time_change(hass, _night_changed, hour=[0, 6], minute=0, second=1))
+        entry.async_on_unload(async_track_time_change(hass, _notice_time, hour=16, minute=31, second=0))
     entry.async_on_unload(async_track_time_change(hass, _new_day, hour=0, minute=0, second=2))
-    entry.async_on_unload(async_track_time_change(hass, _notice_time, hour=16, minute=31, second=0))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _remove_old_entities(hass, entry)
 
     # Les autres sources sont lues après la mise en place : une source en panne ne bloque rien.
     others = [source for source in data.sources if source is not parking]
@@ -103,7 +176,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
     async def _read_others() -> None:
         await asyncio.gather(*(source.async_refresh() for source in others))
 
-    entry.async_create_task(hass, _read_others(), "ville_lassomption_sources")
+    if others:
+        entry.async_create_task(hass, _read_others(), "ville_lassomption_sources")
     return True
 
 

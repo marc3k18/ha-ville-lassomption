@@ -27,6 +27,7 @@ from custom_components.ville_lassomption.const import (
     SECTOR_LAYERS,
     SECTOR_WEST,
     SECTORS_URL,
+    TAXES_URL,
 )
 
 from .conftest import ALLOWED_BODY
@@ -141,6 +142,20 @@ async def test_read_news(hass: HomeAssistant, aioclient_mock: AiohttpClientMocke
     aioclient_mock.get(NEWS_URL, text="<html></html>")
     with pytest.raises(VilleLAssomptionError) as err:
         await client(hass).async_read_news()
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+async def test_read_taxes(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(TAXES_URL, text="<li>1<sup>er</sup> versement : le mercredi 24 février 2027</li>")
+    events, reading = await client(hass).async_read_taxes()
+    assert [event.day for event in events] == [date(2027, 2, 24)]
+    assert events[0].url == TAXES_URL
+    assert reading.result == RESULT_OK
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(TAXES_URL, text="<html></html>")
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_taxes()
     assert err.value.reading.result == RESULT_BAD_ANSWER
 
 
