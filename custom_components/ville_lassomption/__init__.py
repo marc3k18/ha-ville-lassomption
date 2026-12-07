@@ -52,7 +52,7 @@ from .coordinator import (
     WateringRule,
     enabled_groups,
 )
-from .entity import main_device_info
+from .entity import main_device_fields
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -175,7 +175,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
         }
     entry.runtime_data = data
     data.main_device_id = (
-        dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **main_device_info(entry)).id
+        dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **main_device_fields(entry)).id
     )
 
     @callback

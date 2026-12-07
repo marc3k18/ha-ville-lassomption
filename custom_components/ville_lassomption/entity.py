@@ -27,16 +27,21 @@ def device_info(entry: VilleLAssomptionConfigEntry, device: str | None) -> Devic
     )
 
 
+def main_device_fields(entry: VilleLAssomptionConfigEntry) -> dict[str, Any]:
+    """Les champs de l'appareil technique Ville de L'Assomption."""
+    return {
+        "manufacturer": NAME,
+        "entry_type": DeviceEntryType.SERVICE,
+        "configuration_url": BASE_URL,
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "name": NAME,
+        "model": "Site web",
+    }
+
+
 def main_device_info(entry: VilleLAssomptionConfigEntry) -> DeviceInfo:
     """L'appareil technique Ville de L'Assomption."""
-    return DeviceInfo(
-        manufacturer=NAME,
-        entry_type=DeviceEntryType.SERVICE,
-        configuration_url=BASE_URL,
-        identifiers={(DOMAIN, entry.entry_id)},
-        name=NAME,
-        model="Site web",
-    )
+    return DeviceInfo(**main_device_fields(entry))
 
 
 def _describe(
