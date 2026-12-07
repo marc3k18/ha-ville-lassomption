@@ -25,6 +25,7 @@ SOURCE_OFF_SEASON = "hors_saison"
 SEASON_START = (11, 15)
 SEASON_END = (3, 31)
 NIGHT_ENDS_AT = time(6, 0)
+BOM = chr(0xFEFF)
 
 MONTHS = {
     "JANVIER": 1,
@@ -112,7 +113,7 @@ def clean_text(value: str) -> str:
 
 def parse_response(body: str) -> Notice | None:
     """Lit la réponse de l'adresse du pop-up. None quand aucun pop-up n'est publié."""
-    body = body.lstrip("﻿").strip()
+    body = body.lstrip(BOM).strip()
     if not body:
         return None
     data = json.loads(body)

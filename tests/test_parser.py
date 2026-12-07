@@ -40,7 +40,7 @@ def test_parse_real_answer() -> None:
     assert notice.parking_status == STATUS_ALLOWED
 
 
-@pytest.mark.parametrize("body", ["", "  ", "﻿", "null", "false", "[]", '{"titre":"","texte":""}'])
+@pytest.mark.parametrize("body", ["", "  ", chr(0xFEFF), "null", "false", "[]", '{"titre":"","texte":""}'])
 def test_parse_no_popup(body: str) -> None:
     assert parse_response(body) is None
 

@@ -10,8 +10,8 @@ from custom_components.ville_lassomption.const import DOMAIN, NAME
 from custom_components.ville_lassomption.parser import parse_response
 
 # Vraie réponse du site de la Ville le 6 décembre 2026.
-ALLOWED_BODY = (
-    '﻿{"id":"36","lang":"fr","titre":"Stationnement hivernal - PERMIS",'
+ALLOWED_BODY = chr(0xFEFF) + (
+    '{"id":"36","lang":"fr","titre":"Stationnement hivernal - PERMIS",'
     '"texte":"<span style=\\"font-weight: bold;\\">STATIONNEMENT DE NUIT <br>DU 6 AU 7<\\/span>'
     '<span style=\\"font-weight: bold;\\">&nbsp;D&Eacute;CEMBRE<\\/span><div><div>'
     '<span style=\\"font-weight: bold;\\">PERMIS DE MINUIT \\u00c0 6 H<\\/span> <\\/div> <\\/div>",'
