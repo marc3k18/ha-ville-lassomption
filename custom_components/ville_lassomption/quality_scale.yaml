@@ -1,0 +1,92 @@
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: L'intégration n'ajoute aucune action.
+  appropriate-polling: done
+  brands: done
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  docs-actions:
+    status: exempt
+    comment: L'intégration n'ajoute aucune action.
+  docs-conditions:
+    status: exempt
+    comment: L'intégration n'ajoute aucune condition.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: L'intégration n'ajoute aucun déclencheur.
+  entity-event-setup:
+    status: exempt
+    comment: Les entités suivent le coordinateur, sans abonnement à des événements.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Argent
+  action-exceptions:
+    status: exempt
+    comment: L'intégration n'ajoute aucune action.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: Aucune option.
+  docs-installation-parameters:
+    status: exempt
+    comment: Aucun champ à remplir à l'installation.
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: Le site de la Ville est public, sans identifiants.
+  test-coverage: done
+
+  # Or
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: Service web, rien à découvrir sur le réseau.
+  discovery-update-info:
+    status: exempt
+    comment: Service web, rien à découvrir sur le réseau.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices:
+    status: exempt
+    comment: Service web, aucun appareil.
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: Un seul appareil de service, créé à l'installation.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: Rien à configurer.
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: Un seul appareil de service, retiré avec l'entrée.
+
+  # Platine
+  async-dependency: done
+  inject-websession: done
+  strict-typing: todo

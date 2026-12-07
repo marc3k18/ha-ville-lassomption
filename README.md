@@ -40,11 +40,44 @@ stationnement.
 
 ## Entités
 
+Toutes les entités sont regroupées dans l'appareil **Ville de L'Assomption**.
+
 | Entité | Description |
 | --- | --- |
 | `binary_sensor` Stationnement de nuit permis | Allumé quand le stationnement est permis cette nuit. |
-| `sensor` Stationnement de nuit | `permis` ou `interdit`, avec la source, la nuit et le texte de l'avis en attributs. |
+| `sensor` Stationnement de nuit | `permis` ou `interdit`. Attributs : **Pourquoi** (la raison en une phrase), source, nuit, nuit de l'avis, texte de l'avis, page de la Ville. |
 | `sensor` Avis de la page d'accueil | Le titre de l'avis affiché sur la page d'accueil, peu importe le sujet (stationnement, eau, etc.). |
+
+### Diagnostic
+
+Ces entités sont dans la section « Diagnostic » de l'appareil. Elles restent disponibles même quand
+le site de la Ville ne répond pas, pour montrer pourquoi.
+
+| Entité | Description |
+| --- | --- |
+| `binary_sensor` Site de la Ville joignable | Allumé quand la dernière lecture a réussi. |
+| `sensor` Dernière lecture | Heure de la dernière tentative de lecture. |
+| `sensor` Dernière lecture réussie | Heure de la dernière lecture réussie. |
+| `sensor` Prochaine lecture | Heure prévue de la prochaine lecture. |
+| `sensor` Résultat de la dernière lecture | OK avis trouvé, OK aucun avis, site injoignable, erreur HTTP ou réponse illisible. Attribut : le message d'erreur. |
+| `sensor` Code HTTP | Le code HTTP de la dernière réponse (200 quand tout va bien). |
+| `sensor` Durée de la lecture | En millisecondes. Désactivé par défaut. |
+| `button` Lire maintenant | Lit le site sans attendre la prochaine lecture. |
+
+Les diagnostics téléchargeables (page de l'intégration, menu, **Télécharger les diagnostics**)
+contiennent aussi la réponse brute du site.
+
+## Mise à jour des données
+
+- Le site est lu aux 15 minutes, et aussi à 16 h 31, juste après la publication de l'avis du soir.
+- À minuit et à 6 h, l'état est recalculé à la seconde près, sans attendre la prochaine lecture.
+- Le bouton **Lire maintenant** force une lecture.
+
+## Cas d'usage
+
+- Recevoir une notification en fin d'après-midi quand le stationnement est permis cette nuit.
+- Rappeler de rentrer l'auto dans l'entrée quand il est interdit.
+- Afficher l'état sur un tableau de bord ou une tablette murale.
 
 ## Installation
 
@@ -76,6 +109,29 @@ actions:
     data:
       message: "Stationnement de nuit PERMIS dans les rues de L'Assomption cette nuit."
 ```
+
+## Limites connues
+
+- L'intégration lit le pop-up de la page d'accueil. Si la Ville change son site, la lecture peut
+  échouer : une alerte apparaît alors dans **Paramètres > Réparations**.
+- Avant 16 h 30, l'avis de la nuit à venir n'est pas encore publié : l'état suit la règle d'hiver
+  (interdit) jusqu'à la publication.
+- Les levées d'interdiction ne s'appliquent pas aux rues où la signalisation l'interdit.
+
+## Dépannage
+
+- **Les entités sont indisponibles** : regarder « Résultat de la dernière lecture » et « Code HTTP »
+  dans la section Diagnostic. « Site injoignable » veut dire que Home Assistant n'arrive pas à joindre
+  le site de la Ville (Internet, DNS, pare-feu).
+- **L'état ne correspond pas à l'avis** : lire l'attribut **Pourquoi** du capteur « Stationnement de
+  nuit », puis appuyer sur **Lire maintenant**.
+- **Toujours un problème** : ouvrir un [billet](https://github.com/marc3k18/ha-ville-lassomption/issues)
+  avec les diagnostics téléchargés.
+
+## Désinstallation
+
+1. **Paramètres > Appareils et services > Ville de L'Assomption**, menu, **Supprimer**.
+2. Dans le Marketplace, retirer **Ville de L'Assomption**, puis redémarrer Home Assistant.
 
 ## Licence
 

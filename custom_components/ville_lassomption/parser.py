@@ -41,6 +41,20 @@ MONTHS = {
     "NOVEMBRE": 11,
     "DECEMBRE": 12,
 }
+MONTH_NAMES = (
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+)
 _MONTH_RE = "|".join(MONTHS)
 _NIGHT_RE = re.compile(
     rf"\bDU\s+(\d{{1,2}})(?:ER)?\s*({_MONTH_RE})?\s+AU\s+(\d{{1,2}})(?:ER)?\s*({_MONTH_RE})\b"
@@ -91,6 +105,35 @@ class ParkingState:
     def allowed(self) -> bool:
         """Vrai si le stationnement dans la rue est permis pour la nuit."""
         return self.status == STATUS_ALLOWED
+
+    @property
+    def reason(self) -> str:
+        """Pourquoi cet état, en une phrase."""
+        night = night_label(self.night)
+        if self.source == SOURCE_OFF_SEASON:
+            return "Hors saison : aucune interdiction de nuit du 1er avril au 14 novembre."
+        if self.source == SOURCE_NOTICE:
+            return f"Avis de la Ville pour la nuit {night} : {self.status}."
+        if self.source == SOURCE_NOTICE_NO_DATE:
+            return f"Avis de la Ville sans date reconnue : {self.status}."
+        if self.notice_night is not None:
+            return (
+                f"L'avis en ligne vise la nuit {night_label(self.notice_night)}. "
+                f"Aucun avis encore pour la nuit {night} : règle d'hiver, interdit de minuit à 6 h."
+            )
+        return f"Aucun avis de la Ville pour la nuit {night} : règle d'hiver, interdit de minuit à 6 h."
+
+
+def _day(value: date) -> str:
+    return "1er" if value.day == 1 else str(value.day)
+
+
+def night_label(night: date) -> str:
+    """La nuit en mots : « du 6 au 7 décembre » ou « du 31 décembre au 1er janvier »."""
+    end = night + timedelta(days=1)
+    if end.month == night.month:
+        return f"du {_day(night)} au {_day(end)} {MONTH_NAMES[end.month - 1]}"
+    return f"du {_day(night)} {MONTH_NAMES[night.month - 1]} au {_day(end)} {MONTH_NAMES[end.month - 1]}"
 
 
 def normalize(value: str) -> str:

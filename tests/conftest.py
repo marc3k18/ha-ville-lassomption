@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ville_lassomption.const import DOMAIN, NAME
+from custom_components.ville_lassomption.api import Reading
+from custom_components.ville_lassomption.const import DOMAIN, NAME, RESULT_OK
 from custom_components.ville_lassomption.parser import parse_response
 
 # Vraie réponse du site de la Ville le 6 décembre 2026.
@@ -18,8 +19,9 @@ ALLOWED_BODY = chr(0xFEFF) + (
     '"image":"stationnement-hivernal-permis.png","color":"#618d3d","lien":""}'
 )
 ALLOWED_NOTICE = parse_response(ALLOWED_BODY)
+ALLOWED_READING = Reading(RESULT_OK, ALLOWED_NOTICE, 200, 120, None, ALLOWED_BODY)
 
-CLIENT = "custom_components.ville_lassomption.VilleLAssomptionClient.async_get_notice"
+CLIENT = "custom_components.ville_lassomption.VilleLAssomptionClient.async_read"
 FLOW_CLIENT = "custom_components.ville_lassomption.config_flow.VilleLAssomptionClient.async_get_notice"
 
 
@@ -35,7 +37,7 @@ def mock_entry() -> MockConfigEntry:
 
 
 @pytest.fixture
-def mock_notice() -> Generator[AsyncMock]:
-    """Remplace le client utilisé par l'intégration."""
-    with patch(CLIENT, AsyncMock(return_value=ALLOWED_NOTICE)) as mock:
+def mock_read() -> Generator[AsyncMock]:
+    """Remplace la lecture du site faite par l'intégration."""
+    with patch(CLIENT, AsyncMock(return_value=ALLOWED_READING)) as mock:
         yield mock

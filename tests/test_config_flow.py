@@ -7,8 +7,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ville_lassomption.api import VilleLAssomptionError
-from custom_components.ville_lassomption.const import DOMAIN, NAME
+from custom_components.ville_lassomption.api import Reading, VilleLAssomptionError
+from custom_components.ville_lassomption.const import DOMAIN, NAME, RESULT_UNREACHABLE
 
 from .conftest import FLOW_CLIENT
 
@@ -20,7 +20,8 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
 
-    with patch(FLOW_CLIENT, AsyncMock(side_effect=VilleLAssomptionError)):
+    down = VilleLAssomptionError(Reading(RESULT_UNREACHABLE, error="down"))
+    with patch(FLOW_CLIENT, AsyncMock(side_effect=down)):
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}

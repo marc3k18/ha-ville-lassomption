@@ -16,7 +16,36 @@
   "entity": {
     "binary_sensor": {
       "stationnement_nuit_permis": {
-        "name": "Stationnement de nuit permis"
+        "name": "Stationnement de nuit permis",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Pourquoi"
+          },
+          "source": {
+            "name": "Source",
+            "state": {
+              "avis": "Avis de la Ville",
+              "avis_sans_date": "Avis de la Ville (sans date)",
+              "defaut": "Règle d'hiver (aucun avis)",
+              "hors_saison": "Hors saison"
+            }
+          },
+          "nuit": {
+            "name": "Nuit"
+          },
+          "nuit_de_l_avis": {
+            "name": "Nuit de l'avis"
+          },
+          "avis": {
+            "name": "Avis"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "site_joignable": {
+        "name": "Site de la Ville joignable"
       }
     },
     "sensor": {
@@ -27,6 +56,9 @@
           "interdit": "Interdit"
         },
         "state_attributes": {
+          "pourquoi": {
+            "name": "Pourquoi"
+          },
           "source": {
             "name": "Source",
             "state": {
@@ -36,20 +68,86 @@
               "hors_saison": "Hors saison"
             }
           },
-          "nuit": { "name": "Nuit" },
-          "nuit_de_l_avis": { "name": "Nuit de l'avis" },
-          "avis": { "name": "Avis" },
-          "page": { "name": "Page" }
+          "nuit": {
+            "name": "Nuit"
+          },
+          "nuit_de_l_avis": {
+            "name": "Nuit de l'avis"
+          },
+          "avis": {
+            "name": "Avis"
+          },
+          "page": {
+            "name": "Page"
+          }
         }
       },
       "avis_accueil": {
         "name": "Avis de la page d'accueil",
         "state_attributes": {
-          "texte": { "name": "Texte" },
-          "couleur": { "name": "Couleur" },
-          "stationnement": { "name": "Sur le stationnement" }
+          "texte": {
+            "name": "Texte"
+          },
+          "couleur": {
+            "name": "Couleur"
+          },
+          "stationnement": {
+            "name": "Sur le stationnement"
+          }
+        }
+      },
+      "derniere_lecture": {
+        "name": "Dernière lecture"
+      },
+      "derniere_lecture_reussie": {
+        "name": "Dernière lecture réussie"
+      },
+      "prochaine_lecture": {
+        "name": "Prochaine lecture"
+      },
+      "code_http": {
+        "name": "Code HTTP"
+      },
+      "duree_lecture": {
+        "name": "Durée de la lecture"
+      },
+      "resultat_lecture": {
+        "name": "Résultat de la dernière lecture",
+        "state": {
+          "ok": "OK, avis trouvé",
+          "aucun_avis": "OK, aucun avis",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          }
         }
       }
+    },
+    "button": {
+      "lire_maintenant": {
+        "name": "Lire maintenant"
+      }
+    }
+  },
+  "exceptions": {
+    "injoignable": {
+      "message": "Le site de la Ville ne répond pas : {error}"
+    },
+    "erreur_http": {
+      "message": "Le site de la Ville renvoie une erreur : {error}"
+    },
+    "reponse_illisible": {
+      "message": "Le site de la Ville répond dans un format inconnu : {error}"
+    }
+  },
+  "issues": {
+    "reponse_illisible": {
+      "title": "Le site de la Ville a changé de format",
+      "description": "Le site de la Ville de L'Assomption répond dans un format que l'intégration ne comprend pas. L'état du stationnement de nuit n'est pas fiable tant que ce n'est pas corrigé. Vérifiez s'il y a une mise à jour de l'intégration, ou ouvrez un billet sur GitHub avec les diagnostics."
     }
   }
 }

@@ -6,6 +6,12 @@
         "state": {
           "on": "mdi:car"
         }
+      },
+      "site_joignable": {
+        "default": "mdi:web",
+        "state": {
+          "off": "mdi:web-off"
+        }
       }
     },
     "sensor": {
@@ -18,6 +24,36 @@
       },
       "avis_accueil": {
         "default": "mdi:bullhorn-outline"
+      },
+      "derniere_lecture": {
+        "default": "mdi:clock-check-outline"
+      },
+      "derniere_lecture_reussie": {
+        "default": "mdi:check-circle-outline"
+      },
+      "prochaine_lecture": {
+        "default": "mdi:clock-outline"
+      },
+      "resultat_lecture": {
+        "default": "mdi:information-outline",
+        "state": {
+          "ok": "mdi:check-circle",
+          "aucun_avis": "mdi:check-circle-outline",
+          "injoignable": "mdi:web-off",
+          "erreur_http": "mdi:alert-circle",
+          "reponse_illisible": "mdi:file-question"
+        }
+      },
+      "code_http": {
+        "default": "mdi:numeric"
+      },
+      "duree_lecture": {
+        "default": "mdi:timer-outline"
+      }
+    },
+    "button": {
+      "lire_maintenant": {
+        "default": "mdi:refresh"
       }
     }
   }
