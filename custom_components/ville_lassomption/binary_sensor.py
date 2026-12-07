@@ -1,18 +1,29 @@
-"""Capteur binaire : allumé quand le stationnement de nuit dans la rue est permis."""
+"""Capteurs binaires : stationnement, collectes du jour et du lendemain, alertes près de la maison."""
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
-from .coordinator import VilleLAssomptionConfigEntry, VilleLAssomptionCoordinator
-from .entity import VilleLAssomptionDiagnosticEntity, VilleLAssomptionEntity
+from .city import COLLECTION_KINDS, Alert
+from .const import INFO_TRAVAUX_URL
+from .coordinator import (
+    AlertsCoordinator,
+    CalendarCoordinator,
+    VilleLAssomptionConfigEntry,
+    VilleLAssomptionCoordinator,
+)
+from .entity import KeptDataEntity, VilleLAssomptionDiagnosticEntity, VilleLAssomptionEntity
 from .sensor import parking_attributes
 
 PARALLEL_UPDATES = 0
+TODAY = 0
+TOMORROW = 1
 
 
 async def async_setup_entry(
@@ -21,11 +32,20 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Ajoute les capteurs binaires."""
-    coordinator = entry.runtime_data
-    async_add_entities([ParkingAllowedBinarySensor(coordinator), SiteReachableBinarySensor(coordinator)])
+    data = entry.runtime_data
+    entities: list[BinarySensorEntity] = [
+        ParkingAllowedBinarySensor(data.parking),
+        SiteReachableBinarySensor(data.parking),
+        AlertNearBinarySensor(data.alerts),
+        BoilNoticeNearBinarySensor(data.alerts),
+    ]
+    for kind in COLLECTION_KINDS:
+        entities.append(CollectionDayBinarySensor(data.calendar, kind, TODAY))
+        entities.append(CollectionDayBinarySensor(data.calendar, kind, TOMORROW))
+    async_add_entities(entities)
 
 
-class ParkingAllowedBinarySensor(VilleLAssomptionEntity, BinarySensorEntity):
+class ParkingAllowedBinarySensor(VilleLAssomptionEntity[VilleLAssomptionCoordinator], BinarySensorEntity):
     """Allumé quand le stationnement de nuit dans la rue est permis."""
 
     def __init__(self, coordinator: VilleLAssomptionCoordinator) -> None:
@@ -43,7 +63,9 @@ class ParkingAllowedBinarySensor(VilleLAssomptionEntity, BinarySensorEntity):
         return parking_attributes(self.coordinator)
 
 
-class SiteReachableBinarySensor(VilleLAssomptionDiagnosticEntity, BinarySensorEntity):
+class SiteReachableBinarySensor(
+    VilleLAssomptionDiagnosticEntity[VilleLAssomptionCoordinator], BinarySensorEntity
+):
     """Allumé quand la dernière lecture du site de la Ville a réussi."""
 
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
@@ -56,3 +78,94 @@ class SiteReachableBinarySensor(VilleLAssomptionDiagnosticEntity, BinarySensorEn
     def is_on(self) -> bool:
         """Vrai si la dernière lecture a réussi."""
         return self.coordinator.last_update_success
+
+
+class CollectionDayBinarySensor(KeptDataEntity[CalendarCoordinator], BinarySensorEntity):
+    """Allumé toute la journée quand une collecte de ce type a lieu aujourd'hui (ou demain)."""
+
+    def __init__(self, coordinator: CalendarCoordinator, kind: str, offset: int) -> None:
+        """Prépare le capteur binaire."""
+        when = "aujourd_hui" if offset == TODAY else "demain"
+        super().__init__(coordinator, f"collecte_{kind}_{when}")
+        self.kind = kind
+        self.offset = offset
+
+    @property
+    def available(self) -> bool:
+        """Disponible quand le calendrier est lu et le secteur connu."""
+        return self.coordinator.has_data_for(self.kind)
+
+    @property
+    def _day(self) -> date:
+        """Le jour visé."""
+        return dt_util.now().date() + timedelta(days=self.offset)
+
+    @property
+    def is_on(self) -> bool:
+        """Vrai s'il y a une collecte de ce type ce jour-là."""
+        return bool(self.coordinator.events_on(self.kind, self._day))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Le titre de la collecte et la date visée."""
+        events = self.coordinator.events_on(self.kind, self._day)
+        return {
+            "date": self._day.isoformat(),
+            "titre": events[0].title if events else None,
+        }
+
+
+class AlertNearBinarySensor(VilleLAssomptionEntity[AlertsCoordinator], BinarySensorEntity):
+    """Allumé quand une alerte en cours touche la maison ou est proche."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, coordinator: AlertsCoordinator) -> None:
+        """Prépare le capteur binaire."""
+        super().__init__(coordinator, "alerte_pres_de_chez_moi")
+
+    @property
+    def is_on(self) -> bool:
+        """Vrai s'il y a au moins une alerte près de la maison."""
+        return bool(self.coordinator.near())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Les alertes proches."""
+        near = self.coordinator.near()
+        return {
+            "titre": near[0].title if near else None,
+            "texte": near[0].text if near else None,
+            "alertes": [alert.title for alert in near],
+            "rayon_m": self.coordinator.radius,
+            "carte": INFO_TRAVAUX_URL,
+        }
+
+
+class BoilNoticeNearBinarySensor(VilleLAssomptionEntity[AlertsCoordinator], BinarySensorEntity):
+    """Allumé quand un avis d'ébullition en vigueur touche la maison ou est proche."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, coordinator: AlertsCoordinator) -> None:
+        """Prépare le capteur binaire."""
+        super().__init__(coordinator, "ebullition_pres_de_chez_moi")
+
+    def _notices(self) -> list[Alert]:
+        """Les avis d'ébullition proches."""
+        return [alert for alert in self.coordinator.near() if alert.is_boil_notice]
+
+    @property
+    def is_on(self) -> bool:
+        """Vrai s'il y a un avis d'ébullition près de la maison."""
+        return bool(self._notices())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """L'avis d'ébullition."""
+        notices = self._notices()
+        return {
+            "titre": notices[0].title if notices else None,
+            "texte": notices[0].text if notices else None,
+            "carte": INFO_TRAVAUX_URL,
+        }

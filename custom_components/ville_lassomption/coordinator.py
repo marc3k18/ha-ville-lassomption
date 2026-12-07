@@ -1,9 +1,11 @@
-"""Interrogation du site de la Ville."""
+"""Coordinateurs : une source de la Ville chacun, avec le détail de chaque lecture."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -11,17 +13,34 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import Reading, VilleLAssomptionClient, VilleLAssomptionError
-from .const import DOMAIN, ISSUE_BAD_ANSWER, RESULT_BAD_ANSWER, UPDATE_INTERVAL
+from .api import CalendarData, Reading, VilleLAssomptionClient, VilleLAssomptionError
+from .city import SECTOR_KINDS, Alert, CityEvent, NewsItem, Rink
+from .const import (
+    ALERTS_INTERVAL,
+    CALENDAR_INTERVAL,
+    CONF_RADIUS,
+    DEFAULT_RADIUS,
+    DOMAIN,
+    ISSUE_BAD_ANSWER,
+    NEWS_INTERVAL,
+    RESULT_BAD_ANSWER,
+    RINKS_INTERVAL,
+    SOURCE_ALERTS,
+    SOURCE_CALENDAR,
+    SOURCE_NEWS,
+    SOURCE_PARKING,
+    SOURCE_RINKS,
+    UPDATE_INTERVAL,
+)
 from .parser import Notice, ParkingState, parking_state
 
 _LOGGER = logging.getLogger(__name__)
 
-type VilleLAssomptionConfigEntry = ConfigEntry[VilleLAssomptionCoordinator]
+type VilleLAssomptionConfigEntry = ConfigEntry[VilleLAssomptionData]
 
 
-class VilleLAssomptionCoordinator(DataUpdateCoordinator[Notice | None]):
-    """Lit l'avis de la page d'accueil aux 15 minutes et garde le détail de chaque lecture."""
+class SourceCoordinator[T](DataUpdateCoordinator[T]):
+    """Lit une source à intervalle fixe et garde le détail de la dernière lecture."""
 
     config_entry: VilleLAssomptionConfigEntry
 
@@ -30,29 +49,39 @@ class VilleLAssomptionCoordinator(DataUpdateCoordinator[Notice | None]):
         hass: HomeAssistant,
         entry: VilleLAssomptionConfigEntry,
         client: VilleLAssomptionClient,
+        source: str,
+        interval: timedelta,
     ) -> None:
         """Prépare le coordinateur."""
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
-            name=DOMAIN,
-            update_interval=UPDATE_INTERVAL,
+            name=f"{DOMAIN}_{source}",
+            update_interval=interval,
             always_update=True,
         )
         self.client = client
+        self.source = source
         self.last_reading: Reading | None = None
         self.last_attempt: datetime | None = None
         self.last_success: datetime | None = None
 
-    async def _async_update_data(self) -> Notice | None:
-        """Va chercher l'avis."""
+    async def _async_fetch(self) -> tuple[T, Reading]:
+        """Va chercher les données et le détail de la lecture."""
+        raise NotImplementedError
+
+    def _after_reading(self, reading: Reading) -> None:
+        """Après chaque lecture, réussie ou non."""
+
+    async def _async_update_data(self) -> T:
+        """Lit la source."""
         self.last_attempt = dt_util.utcnow()
         try:
-            reading = await self.client.async_read()
+            data, reading = await self._async_fetch()
         except VilleLAssomptionError as err:
             self.last_reading = err.reading
-            self._update_issue(err.reading)
+            self._after_reading(err.reading)
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key=err.reading.result,
@@ -60,10 +89,56 @@ class VilleLAssomptionCoordinator(DataUpdateCoordinator[Notice | None]):
             ) from err
         self.last_reading = reading
         self.last_success = self.last_attempt
-        self._update_issue(reading)
-        return reading.notice
+        self._after_reading(reading)
+        return data
 
-    def _update_issue(self, reading: Reading) -> None:
+    @property
+    def next_attempt(self) -> datetime | None:
+        """Heure prévue de la prochaine lecture."""
+        if self.last_attempt is None or self.update_interval is None:
+            return None
+        return self.last_attempt + self.update_interval
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Détail de la dernière lecture, pour les diagnostics."""
+        reading = self.last_reading
+        return {
+            "last_update_success": self.last_update_success,
+            "last_attempt": self.last_attempt.isoformat() if self.last_attempt else None,
+            "last_success": self.last_success.isoformat() if self.last_success else None,
+            "next_attempt": self.next_attempt.isoformat() if self.next_attempt else None,
+            "reading": (
+                {
+                    "result": reading.result,
+                    "http_status": reading.http_status,
+                    "duration_ms": reading.duration_ms,
+                    "error": reading.error,
+                    "raw": reading.raw,
+                }
+                if reading
+                else None
+            ),
+        }
+
+
+class VilleLAssomptionCoordinator(SourceCoordinator[Notice | None]):
+    """Lit l'avis de la page d'accueil aux 15 minutes."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_PARKING, UPDATE_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[Notice | None, Reading]:
+        """Va chercher l'avis."""
+        reading = await self.client.async_read()
+        return reading.notice, reading
+
+    def _after_reading(self, reading: Reading) -> None:
         """Avis de réparation tant que la Ville répond dans un format inconnu."""
         if reading.result == RESULT_BAD_ANSWER:
             ir.async_create_issue(
@@ -78,13 +153,138 @@ class VilleLAssomptionCoordinator(DataUpdateCoordinator[Notice | None]):
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_BAD_ANSWER)
 
     @property
-    def next_attempt(self) -> datetime | None:
-        """Heure prévue de la prochaine lecture."""
-        if self.last_attempt is None or self.update_interval is None:
-            return None
-        return self.last_attempt + self.update_interval
-
-    @property
     def parking(self) -> ParkingState:
         """Décision de stationnement pour la nuit en cours."""
         return parking_state(self.data, dt_util.now())
+
+
+class CalendarCoordinator(SourceCoordinator[CalendarData]):
+    """Lit le calendrier de la Ville deux fois par jour."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+        sector: str | None,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_CALENDAR, CALENDAR_INTERVAL)
+        self.sector = sector
+
+    async def _async_fetch(self) -> tuple[CalendarData, Reading]:
+        """Va chercher les mois publiés."""
+        return await self.client.async_read_calendar(dt_util.now().date())
+
+    def has_data_for(self, kind: str) -> bool:
+        """Vrai si on peut répondre pour ce type (calendrier lu et secteur connu au besoin)."""
+        return self.data is not None and (kind not in SECTOR_KINDS or self.sector is not None)
+
+    def events(self, kind: str) -> list[CityEvent]:
+        """Les événements de ce type, pour le secteur choisi."""
+        if self.data is None:
+            return []
+        return [event for event in self.data.events if event.kind == kind and event.applies_to(self.sector)]
+
+    def next_event(self, kind: str, today: date) -> CityEvent | None:
+        """Le prochain événement de ce type, aujourd'hui compris."""
+        return next((event for event in self.events(kind) if event.day >= today), None)
+
+    def events_on(self, kind: str, day: date) -> list[CityEvent]:
+        """Les événements de ce type ce jour-là."""
+        return [event for event in self.events(kind) if event.day == day]
+
+
+class AlertsCoordinator(SourceCoordinator[list[Alert]]):
+    """Lit la carte Info-Travaux aux 15 minutes et repère les nouvelles alertes."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_ALERTS, ALERTS_INTERVAL)
+        self.radius = float(entry.options.get(CONF_RADIUS, DEFAULT_RADIUS))
+        self.new_alerts: list[Alert] = []
+        self._seen: set[str] | None = None
+
+    async def _async_fetch(self) -> tuple[list[Alert], Reading]:
+        """Va chercher les alertes."""
+        home = (self.hass.config.latitude, self.hass.config.longitude)
+        alerts, reading = await self.client.async_read_alerts(home, dt_util.get_default_time_zone())
+        now = dt_util.utcnow()
+        # À la première lecture, tout est déjà connu : seules les suivantes signalent du neuf.
+        if self._seen is None:
+            self.new_alerts = []
+        else:
+            self.new_alerts = [a for a in alerts if a.uid not in self._seen and a.is_active(now)]
+        self._seen = {alert.uid for alert in alerts}
+        return alerts, reading
+
+    def active(self) -> list[Alert]:
+        """Les alertes en cours ou à venir."""
+        now = dt_util.utcnow()
+        return [alert for alert in self.data or [] if alert.is_active(now)]
+
+    def near(self) -> list[Alert]:
+        """Les alertes en cours près de la maison."""
+        return [alert for alert in self.active() if alert.is_near(self.radius)]
+
+
+class NewsCoordinator(SourceCoordinator[NewsItem]):
+    """Lit la dernière nouvelle de la Ville chaque heure."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_NEWS, NEWS_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[NewsItem, Reading]:
+        """Va chercher la nouvelle."""
+        return await self.client.async_read_news()
+
+
+class RinksCoordinator(SourceCoordinator[list[Rink]]):
+    """Lit l'état des patinoires extérieures aux 30 minutes."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_RINKS, RINKS_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[list[Rink], Reading]:
+        """Va chercher les patinoires."""
+        return await self.client.async_read_rinks()
+
+    def rink(self, key: str) -> Rink | None:
+        """Une patinoire, par sa clé."""
+        return next((rink for rink in self.data or [] if rink.key == key), None)
+
+
+@dataclass
+class VilleLAssomptionData:
+    """Les coordinateurs d'une entrée."""
+
+    parking: VilleLAssomptionCoordinator
+    calendar: CalendarCoordinator
+    alerts: AlertsCoordinator
+    news: NewsCoordinator
+    rinks: RinksCoordinator | None = None
+
+    @property
+    def sources(self) -> list[SourceCoordinator[Any]]:
+        """Toutes les sources lues."""
+        found: list[SourceCoordinator[Any]] = [self.parking, self.calendar, self.alerts, self.news]
+        if self.rinks is not None:
+            found.append(self.rinks)
+        return found
