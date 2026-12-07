@@ -477,7 +477,8 @@ class VilleLAssomptionData:
     beach: BeachCoordinator | None = None
     categories: CategoriesCoordinator | None = None
     ecoparc: EcoparcCoordinator | None = None
-    watering: WateringRule | None = None
+    # Une règle par système d'arrosage (boyau, gicleurs).
+    watering: dict[str, WateringRule] | None = None
     # L'appareil technique, parent des appareils des groupes.
     main_device_id: str | None = None
     # Groupes activés (options), clés des entités et des appareils créés, pour retirer ceux des groupes

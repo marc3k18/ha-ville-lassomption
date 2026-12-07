@@ -18,7 +18,6 @@ from custom_components.ville_lassomption.const import (
     CONF_RINKS,
     CONF_SECTOR,
     CONF_TAXES,
-    CONF_WATERING_SYSTEM,
     DOMAIN,
     GROUP_DEFAULTS,
     NAME,
@@ -101,7 +100,6 @@ async def test_options_flow(
         CONF_SECTOR: "ouest",
         CONF_RADIUS: 1000,
         CONF_CIVIC_PARITY: "impair",
-        CONF_WATERING_SYSTEM: "gicleurs",
     }
     result = await hass.config_entries.options.async_configure(result["flow_id"], choice)
     await hass.async_block_till_done()

@@ -55,10 +55,12 @@ def _days(start: datetime, end: datetime) -> list[date]:
 class WateringEntity(TimedEntity, VilleLAssomptionStaticEntity):
     """Une entité de l'arrosage : suit la règle et les interdictions lues dans l'avis ou les nouvelles."""
 
-    def __init__(self, entry: VilleLAssomptionConfigEntry, key: str) -> None:
-        """Prépare l'entité."""
-        super().__init__(entry, key, DEVICE_WATERING)
-        self.rule: WateringRule = entry.runtime_data.watering  # type: ignore[assignment]
+    def __init__(self, entry: VilleLAssomptionConfigEntry, system: str, key: str) -> None:
+        """Prépare l'entité du système d'arrosage (boyau ou gicleurs)."""
+        super().__init__(
+            entry, f"arrosage_{system}_{key}", DEVICE_WATERING.format(system=system), f"arrosage_{key}"
+        )
+        self.rule: WateringRule = entry.runtime_data.watering[system]  # type: ignore[index]
         self._watched = tuple(self.rule.sources)
 
     def _next_change(self) -> datetime | None:
@@ -89,9 +91,9 @@ class WateringEntity(TimedEntity, VilleLAssomptionStaticEntity):
 class WateringNowBinarySensor(WateringEntity, BinarySensorEntity):
     """Allumé pendant une période d'arrosage permise pour la maison."""
 
-    def __init__(self, entry: VilleLAssomptionConfigEntry) -> None:
+    def __init__(self, entry: VilleLAssomptionConfigEntry, system: str) -> None:
         """Prépare le capteur binaire."""
-        super().__init__(entry, "arrosage_permis_maintenant")
+        super().__init__(entry, system, "permis_maintenant")
 
     @property
     def is_on(self) -> bool:
@@ -102,9 +104,9 @@ class WateringNowBinarySensor(WateringEntity, BinarySensorEntity):
 class WateringTodayBinarySensor(WateringEntity, BinarySensorEntity):
     """Allumé toute la journée quand c'est un jour d'arrosage pour la maison."""
 
-    def __init__(self, entry: VilleLAssomptionConfigEntry) -> None:
+    def __init__(self, entry: VilleLAssomptionConfigEntry, system: str) -> None:
         """Prépare le capteur binaire."""
-        super().__init__(entry, "arrosage_permis_aujourd_hui")
+        super().__init__(entry, system, "permis_aujourd_hui")
 
     @property
     def is_on(self) -> bool:
@@ -117,9 +119,9 @@ class NextWateringSensor(WateringEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
-    def __init__(self, entry: VilleLAssomptionConfigEntry) -> None:
+    def __init__(self, entry: VilleLAssomptionConfigEntry, system: str) -> None:
         """Prépare le capteur."""
-        super().__init__(entry, "prochaine_periode_arrosage")
+        super().__init__(entry, system, "prochaine_periode")
 
     @property
     def native_value(self) -> datetime | None:
@@ -131,9 +133,9 @@ class NextWateringSensor(WateringEntity, SensorEntity):
 class WateringCalendar(WateringEntity, CalendarEntity):
     """Les périodes d'arrosage permises pour la maison, d'après la règle de la Ville."""
 
-    def __init__(self, entry: VilleLAssomptionConfigEntry) -> None:
+    def __init__(self, entry: VilleLAssomptionConfigEntry, system: str) -> None:
         """Prépare le calendrier."""
-        super().__init__(entry, "calendrier_arrosage")
+        super().__init__(entry, system, "calendrier")
         self._attr_name = None
 
     @property

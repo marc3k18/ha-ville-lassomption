@@ -136,7 +136,7 @@ async def async_setup_entry(
     if data.beach is not None:
         entities += [BeachStatusSensor(data.beach), BeachWaterQualitySensor(data.beach)]
     if data.watering is not None:
-        entities.append(NextWateringSensor(entry))
+        entities.extend(NextWateringSensor(entry, system) for system in data.watering)
     if data.ecoparc is not None:
         entities.append(EcoparcNextOpeningSensor(data.ecoparc))
     if CONF_WATER_METER in data.groups:

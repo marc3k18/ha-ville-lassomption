@@ -63,7 +63,7 @@ async def async_setup_entry(
             )
         )
     if data.watering is not None:
-        entities.append(WateringCalendar(entry))
+        entities.extend(WateringCalendar(entry, system) for system in data.watering)
     if data.ecoparc is not None:
         entities.append(EcoparcCalendar(data.ecoparc))
     async_add_entities(entities)

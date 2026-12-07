@@ -834,35 +834,6 @@
           }
         }
       },
-      "prochaine_periode_arrosage": {
-        "name": "Prochaine période",
-        "state_attributes": {
-          "pourquoi": {
-            "name": "Pourquoi"
-          },
-          "interdiction": {
-            "name": "Interdiction temporaire"
-          },
-          "debut": {
-            "name": "Début"
-          },
-          "fin": {
-            "name": "Fin"
-          },
-          "numero_civique": {
-            "name": "Numéro civique"
-          },
-          "systeme": {
-            "name": "Système d'arrosage"
-          },
-          "heures": {
-            "name": "Heures permises"
-          },
-          "page": {
-            "name": "Page de la Ville"
-          }
-        }
-      },
       "ecoparc_prochaine_ouverture": {
         "name": "Prochaine ouverture",
         "state_attributes": {
@@ -905,6 +876,35 @@
           },
           "formulaire": {
             "name": "Formulaire de lecture"
+          },
+          "page": {
+            "name": "Page de la Ville"
+          }
+        }
+      },
+      "arrosage_prochaine_periode": {
+        "name": "Prochaine période",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Pourquoi"
+          },
+          "interdiction": {
+            "name": "Interdiction temporaire"
+          },
+          "debut": {
+            "name": "Début"
+          },
+          "fin": {
+            "name": "Fin"
+          },
+          "numero_civique": {
+            "name": "Numéro civique"
+          },
+          "systeme": {
+            "name": "Système d'arrosage"
+          },
+          "heures": {
+            "name": "Heures permises"
           },
           "page": {
             "name": "Page de la Ville"
@@ -972,14 +972,14 @@
       "calendrier_biblio_expositions": {
         "name": "Expositions"
       },
-      "calendrier_arrosage": {
-        "name": "Arrosage des pelouses"
-      },
       "calendrier_ecoparc": {
         "name": "Écoparc"
       },
       "calendrier_compteur_eau": {
         "name": "Compteur d'eau"
+      },
+      "arrosage_calendrier": {
+        "name": "Arrosage des pelouses"
       }
     },
     "event": {
@@ -1058,7 +1058,6 @@
           "arrosage": "Arrosage des pelouses",
           "ecoparc": "Heures de l'écoparc de la MRC",
           "numero_civique": "Numéro civique de la maison",
-          "systeme_arrosage": "Système d'arrosage",
           "compteur_eau": "Rappels de la lecture du compteur d'eau"
         },
         "data_description": {
@@ -1074,10 +1073,9 @@
           "secteur": "Utile aux collectes seulement. Les déchets et les encombrants sont ramassés par secteur. Il est trouvé à partir de l'adresse de la maison quand c'est possible.",
           "rayon": "Utile aux alertes seulement. Une alerte (coupure d'eau, avis d'ébullition, rue fermée) plus proche que ceci, en mètres, allume « Alerte près de chez moi ».",
           "bibliotheque": "Un calendrier par catégorie de la bibliothèque (adolescents, adultes, jeunes, bibliothèque, expositions), lu aux 12 heures.",
-          "arrosage": "Arrosage permis maintenant et aujourd'hui, prochaine période et calendrier, selon la règle de la Ville (1er mai au 15 septembre, jours pairs ou impairs). Une interdiction temporaire annoncée dans l'avis de la page d'accueil ou la dernière nouvelle est prise en compte.",
+          "arrosage": "Arrosage des pelouses : un appareil pour le boyau ou tourniquet (6 h à 8 h et 19 h à 22 h) et un pour les gicleurs automatiques (6 h à 8 h et 22 h à minuit), chacun avec permis maintenant, permis aujourd'hui, prochaine période et calendrier, selon la règle de la Ville (1er mai au 15 septembre, jours pairs ou impairs). Une interdiction temporaire annoncée dans l'avis de la page d'accueil ou la dernière nouvelle est prise en compte.",
           "ecoparc": "Écoparc ouvert, prochaine ouverture et calendrier des heures, lus une fois par jour sur le site de la MRC.",
           "numero_civique": "Utile à l'arrosage seulement : un numéro pair arrose les jours pairs, un numéro impair les jours impairs.",
-          "systeme_arrosage": "Utile à l'arrosage seulement. Boyau ou tourniquet : 6 h à 8 h et 19 h à 22 h. Gicleurs automatiques : 6 h à 8 h et 22 h à minuit.",
           "compteur_eau": "Un calendrier et un capteur : demande de lecture annuelle vers le 15 juillet, à retourner dans les 30 jours. Règle de la Ville, rien n'est lu."
         }
       }
@@ -1094,12 +1092,6 @@
       "options": {
         "pair": "Pair",
         "impair": "Impair"
-      }
-    },
-    "systeme_arrosage": {
-      "options": {
-        "boyau": "Boyau ou tourniquet",
-        "gicleurs": "Gicleurs automatiques"
       }
     }
   },
@@ -1146,14 +1138,17 @@
     "bibliotheque": {
       "name": "Bibliothèque"
     },
-    "arrosage": {
-      "name": "Arrosage des pelouses"
-    },
     "ecoparc": {
       "name": "Écoparc"
     },
     "compteur_eau": {
       "name": "Compteur d'eau"
+    },
+    "arrosage_boyau": {
+      "name": "Arrosage au boyau"
+    },
+    "arrosage_gicleurs": {
+      "name": "Arrosage par gicleurs"
     }
   }
 }

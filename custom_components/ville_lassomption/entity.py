@@ -69,9 +69,15 @@ class VilleLAssomptionStaticEntity(Entity):
     _attr_has_entity_name = True
     _attr_should_poll = False
 
-    def __init__(self, entry: VilleLAssomptionConfigEntry, key: str, device: str | None) -> None:
+    def __init__(
+        self,
+        entry: VilleLAssomptionConfigEntry,
+        key: str,
+        device: str | None,
+        translation_key: str | None = None,
+    ) -> None:
         """Prépare l'entité."""
-        _describe(self, entry, key, key, device)
+        _describe(self, entry, key, translation_key or key, device)
 
 
 class VilleLAssomptionDiagnosticEntity[C: SourceCoordinator[Any]](VilleLAssomptionEntity[C]):

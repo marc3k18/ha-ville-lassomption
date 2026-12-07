@@ -29,14 +29,13 @@ from .const import (
     CONF_SECTOR,
     CONF_TAXES,
     CONF_WATERING,
-    CONF_WATERING_SYSTEM,
     DEVICE_RINKS,
     DOMAIN,
     ISSUE_BAD_ANSWER,
     ISSUE_NO_SECTOR,
     LIBRARY_CATEGORIES,
     PARITY_EVEN,
-    SYSTEM_HOSE,
+    WATERING_SYSTEMS,
 )
 from .coordinator import (
     AlertsCoordinator,
@@ -170,12 +169,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
         groups=groups,
     )
     if CONF_WATERING in groups:
-        data.watering = WateringRule(
-            entry.options.get(CONF_CIVIC_PARITY, PARITY_EVEN),
-            entry.options.get(CONF_WATERING_SYSTEM, SYSTEM_HOSE),
-            data.parking,
-            data.news,
-        )
+        parity = entry.options.get(CONF_CIVIC_PARITY, PARITY_EVEN)
+        data.watering = {
+            system: WateringRule(parity, system, data.parking, data.news) for system in WATERING_SYSTEMS
+        }
     entry.runtime_data = data
     data.main_device_id = (
         dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **main_device_info(entry)).id

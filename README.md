@@ -21,7 +21,7 @@ Les données publiques de la Ville de L'Assomption (Québec) dans Home Assistant
 - les échéances des **taxes municipales**;
 - un **résumé du jour**, prêt pour une notification ou une annonce vocale;
 - en option : les **patinoires extérieures**, la **plage du parc Léo-Jacques**, les calendriers de la
-  **bibliothèque**, l'**arrosage des pelouses** (permis maintenant ou non), les heures de
+  **bibliothèque**, l'**arrosage des pelouses** au boyau et par gicleurs (permis maintenant ou non), les heures de
   l'**écoparc** de la MRC, et des rappels pour la **licence de chien** et la **lecture du compteur d'eau**.
 
 Chaque groupe s'active ou se désactive dans les options : un groupe désactivé n'a aucune entité et
@@ -67,7 +67,7 @@ Chaque groupe a son propre appareil, rattaché à l'appareil **Ville de L'Assomp
 | Calendriers de la Ville | Séances du conseil, activités et un calendrier par catégorie. |
 | Nouvelles de la Ville | Dernière nouvelle. |
 | Taxes municipales | Le calendrier et Jours avant le prochain versement. |
-| Bibliothèque, Arrosage des pelouses, Écoparc, Compteur d'eau, Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
+| Bibliothèque, Arrosage au boyau, Arrosage par gicleurs, Écoparc, Compteur d'eau, Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
 
 Le nom d'une entité commence par le nom de son appareil : « Collecte : recyclage Demain ». Une
 installation existante garde ses entity_id; seuls les noms affichés changent.
@@ -162,16 +162,23 @@ aucun avis », sans alerte.
 
 La règle vient de la page [Arrosage des pelouses](https://www.ville.lassomption.qc.ca/arrosage-des-pelouses/)
 (règlement 293-2022) : du 1er mai au 15 septembre, les jours pairs pour un numéro civique pair et les
-jours impairs pour un numéro impair. Boyau ou tourniquet : 6 h à 8 h et 19 h à 22 h. Gicleurs
-automatiques : 6 h à 8 h et 22 h à minuit. Le numéro civique (pair ou impair) et le système se
-choisissent dans les options.
+jours impairs pour un numéro impair. Le numéro civique (pair ou impair) se choisit dans les options.
+
+L'option crée deux appareils, un par système, sans rien en commun :
+
+| Appareil | Heures permises |
+| --- | --- |
+| Arrosage au boyau | Boyau ou tourniquet : 6 h à 8 h et 19 h à 22 h. |
+| Arrosage par gicleurs | Gicleurs automatiques : 6 h à 8 h et 22 h à minuit. |
+
+Chaque appareil a ses propres entités :
 
 | Entité | Description |
 | --- | --- |
 | `binary_sensor` Permis maintenant | Allumé pendant une période d'arrosage permise. Attributs : **Pourquoi**, interdiction temporaire, début et fin de la période, heures permises. |
 | `binary_sensor` Permis aujourd'hui | Allumé toute la journée quand c'est votre jour d'arrosage. |
 | `sensor` Prochaine période | Début de la période en cours, sinon de la prochaine. |
-| `calendar` Arrosage des pelouses | Chaque période permise. Pratique pour piloter un arrosage automatique. |
+| `calendar` (nom de l'appareil) | Chaque période permise. Pratique pour piloter un arrosage automatique. |
 
 **Interdiction temporaire** : quand l'avis de la page d'accueil ou la dernière nouvelle (de moins de
 deux semaines) parle d'arrosage interdit ou défendu, l'arrosage passe à « non permis » et l'attribut
@@ -285,11 +292,10 @@ Options (**Paramètres > Appareils et services > Ville de L'Assomption > Configu
 | Rappels de la licence pour chien | Désactivé | Le calendrier Licence pour chien. |
 | Plage du parc Léo-Jacques | Désactivé | État, qualité de l'eau et surveillance (l'été). |
 | Calendriers de la bibliothèque | Désactivé | Un calendrier par catégorie de la bibliothèque. |
-| Arrosage des pelouses | Désactivé | Arrosage permis maintenant et aujourd'hui, prochaine période, calendrier. |
+| Arrosage des pelouses | Désactivé | Deux appareils, boyau et gicleurs : permis maintenant et aujourd'hui, prochaine période, calendrier. |
 | Heures de l'écoparc de la MRC | Désactivé | Ouvert, prochaine ouverture, calendrier. |
 | Rappels de la lecture du compteur d'eau | Désactivé | Le calendrier et le capteur du compteur d'eau. |
 | Numéro civique de la maison | Pair | Pour l'arrosage : jours pairs ou impairs. |
-| Système d'arrosage | Boyau ou tourniquet | Pour l'arrosage : boyau ou tourniquet, ou gicleurs automatiques. |
 | Secteur de collecte | Trouvé | Est ou ouest. Sert aux déchets et aux encombrants. |
 | Rayon des alertes | 500 m | Une alerte plus proche allume « Alerte près de chez moi ». |
 
@@ -405,7 +411,7 @@ actions:
 alias: Arrosage automatique
 triggers:
   - trigger: state
-    entity_id: binary_sensor.arrosage_des_pelouses_permis_maintenant
+    entity_id: binary_sensor.arrosage_par_gicleurs_permis_maintenant
     to: "on"
 actions:
   - action: switch.turn_on
