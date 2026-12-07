@@ -216,6 +216,81 @@
             "name": "Page"
           }
         }
+      },
+      "arrosage_permis_maintenant": {
+        "name": "Allowed now",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Why"
+          },
+          "interdiction": {
+            "name": "Temporary ban"
+          },
+          "debut": {
+            "name": "Start"
+          },
+          "fin": {
+            "name": "End"
+          },
+          "numero_civique": {
+            "name": "Civic number"
+          },
+          "systeme": {
+            "name": "Watering system"
+          },
+          "heures": {
+            "name": "Allowed hours"
+          },
+          "page": {
+            "name": "City page"
+          }
+        }
+      },
+      "arrosage_permis_aujourd_hui": {
+        "name": "Allowed today",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Why"
+          },
+          "interdiction": {
+            "name": "Temporary ban"
+          },
+          "debut": {
+            "name": "Start"
+          },
+          "fin": {
+            "name": "End"
+          },
+          "numero_civique": {
+            "name": "Civic number"
+          },
+          "systeme": {
+            "name": "Watering system"
+          },
+          "heures": {
+            "name": "Allowed hours"
+          },
+          "page": {
+            "name": "City page"
+          }
+        }
+      },
+      "ecoparc_ouvert": {
+        "name": "Open",
+        "state_attributes": {
+          "aujourd_hui": {
+            "name": "Today"
+          },
+          "debut": {
+            "name": "Start"
+          },
+          "fin": {
+            "name": "End"
+          },
+          "page": {
+            "name": "MRC page"
+          }
+        }
       }
     },
     "sensor": {
@@ -656,7 +731,7 @@
             "name": "Info-Travaux alerts"
           },
           "conseil_activites": {
-            "name": "Council and activities"
+            "name": "City calendars"
           },
           "nouvelles": {
             "name": "Latest news"
@@ -672,6 +747,18 @@
           },
           "plage": {
             "name": "Léo-Jacques park beach"
+          },
+          "bibliotheque": {
+            "name": "Library"
+          },
+          "arrosage": {
+            "name": "Lawn watering"
+          },
+          "ecoparc": {
+            "name": "Ecoparc"
+          },
+          "compteur_eau": {
+            "name": "Water meter reading"
           }
         }
       },
@@ -696,6 +783,131 @@
           },
           "duree_ms": {
             "name": "Duration (ms)"
+          }
+        }
+      },
+      "derniere_lecture_categories": {
+        "name": "Last read (category calendars)"
+      },
+      "resultat_lecture_categories": {
+        "name": "Last read result (category calendars)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "derniere_lecture_ecoparc": {
+        "name": "Last read (ecoparc)"
+      },
+      "resultat_lecture_ecoparc": {
+        "name": "Last read result (ecoparc)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "prochaine_periode_arrosage": {
+        "name": "Next period",
+        "state_attributes": {
+          "pourquoi": {
+            "name": "Why"
+          },
+          "interdiction": {
+            "name": "Temporary ban"
+          },
+          "debut": {
+            "name": "Start"
+          },
+          "fin": {
+            "name": "End"
+          },
+          "numero_civique": {
+            "name": "Civic number"
+          },
+          "systeme": {
+            "name": "Watering system"
+          },
+          "heures": {
+            "name": "Allowed hours"
+          },
+          "page": {
+            "name": "City page"
+          }
+        }
+      },
+      "ecoparc_prochaine_ouverture": {
+        "name": "Next opening",
+        "state_attributes": {
+          "aujourd_hui": {
+            "name": "Today"
+          },
+          "debut": {
+            "name": "Start"
+          },
+          "fin": {
+            "name": "End"
+          },
+          "page": {
+            "name": "MRC page"
+          }
+        }
+      },
+      "resume_du_jour": {
+        "name": "Daily summary",
+        "state_attributes": {
+          "texte": {
+            "name": "Text"
+          },
+          "lignes": {
+            "name": "Lines"
+          }
+        }
+      },
+      "compteur_eau_prochaine_etape": {
+        "name": "Days until next step",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Step"
+          },
+          "formulaire": {
+            "name": "Reading form"
+          },
+          "page": {
+            "name": "City page"
           }
         }
       }
@@ -732,6 +944,42 @@
       },
       "calendrier_licence_chien": {
         "name": "Dog licence"
+      },
+      "calendrier_sport_loisirs": {
+        "name": "Sports and recreation"
+      },
+      "calendrier_culturel": {
+        "name": "Culture"
+      },
+      "calendrier_cour_municipale": {
+        "name": "Municipal court"
+      },
+      "calendrier_autres": {
+        "name": "Other events"
+      },
+      "calendrier_biblio_ados": {
+        "name": "Teen activities"
+      },
+      "calendrier_biblio_adultes": {
+        "name": "Adult activities"
+      },
+      "calendrier_biblio_jeunes": {
+        "name": "Youth activities"
+      },
+      "calendrier_biblio_bibliotheque": {
+        "name": "Library"
+      },
+      "calendrier_biblio_expositions": {
+        "name": "Exhibitions"
+      },
+      "calendrier_arrosage": {
+        "name": "Lawn watering"
+      },
+      "calendrier_ecoparc": {
+        "name": "Ecoparc"
+      },
+      "calendrier_compteur_eau": {
+        "name": "Water meter"
       }
     },
     "event": {
@@ -798,27 +1046,39 @@
           "stationnement": "Night street parking",
           "collectes": "Collections (garbage, recycling, organic waste, bulky items, grass and leaves)",
           "alertes": "Info-Travaux alerts (water and roadwork)",
-          "conseil_activites": "Council meetings and city activities",
+          "conseil_activites": "City calendars (council, activities and categories)",
           "nouvelles": "Latest news",
           "patinoires": "Outdoor rinks",
           "taxes": "Municipal taxes",
           "licence_chien": "Dog licence reminders",
           "plage": "Léo-Jacques park beach",
           "secteur": "Collection sector",
-          "rayon": "Alert radius around home"
+          "rayon": "Alert radius around home",
+          "bibliotheque": "Library calendars",
+          "arrosage": "Lawn watering",
+          "ecoparc": "MRC ecoparc hours",
+          "numero_civique": "House civic number",
+          "systeme_arrosage": "Watering system",
+          "compteur_eau": "Water meter reading reminders"
         },
         "data_description": {
           "stationnement": "Night street parking status and home page notice, read every 15 minutes.",
           "collectes": "One calendar per collection type, the days before the next one, and « today » and « tomorrow ».",
           "alertes": "Water shut-offs, boil water notices and closed streets from the Info-Travaux map, read every 15 minutes.",
-          "conseil_activites": "Two calendars taken from the city calendar.",
+          "conseil_activites": "Council meetings, city activities, and one calendar per category (sports and recreation, culture, municipal court, other). Categories are read every 12 hours, for the current month and the next two.",
           "nouvelles": "The city's latest news, read every hour.",
           "patinoires": "One sensor per outdoor rink (open or closed).",
           "taxes": "A calendar of the payments and of the bill mailing, and the days before the next payment.",
           "licence_chien": "A calendar: renewal on January 1, last day at the regular price before March 1. Fixed city rule, nothing is read.",
           "plage": "Beach status, water quality and supervised swimming, written by the city in summer. Off season nothing is published and the sensors stay empty.",
           "secteur": "Used by collections only. Garbage and bulky items are collected by sector. It is found from your home address when possible.",
-          "rayon": "Used by alerts only. An alert (water shut-off, boil water notice, closed street) closer than this, in meters, turns on « Alert near home »."
+          "rayon": "Used by alerts only. An alert (water shut-off, boil water notice, closed street) closer than this, in meters, turns on « Alert near home ».",
+          "bibliotheque": "One calendar per library category (teens, adults, youth, library, exhibitions), read every 12 hours.",
+          "arrosage": "Watering allowed now and today, next period and calendar, from the City's rule (May 1 to September 15, even or odd days). A temporary ban announced in the home page notice or the latest news is taken into account.",
+          "ecoparc": "Ecoparc open, next opening and opening hours calendar, read once a day from the MRC website.",
+          "numero_civique": "Used for watering only: an even number waters on even days, an odd number on odd days.",
+          "systeme_arrosage": "Used for watering only. Hose or sprinkler: 6 to 8 AM and 7 to 10 PM. Automatic sprinklers: 6 to 8 AM and 10 PM to midnight.",
+          "compteur_eau": "A calendar and a sensor: annual reading request around July 15, to return within 30 days. City rule, nothing is read."
         }
       }
     }
@@ -828,6 +1088,18 @@
       "options": {
         "est": "East",
         "ouest": "West"
+      }
+    },
+    "numero_civique": {
+      "options": {
+        "pair": "Even",
+        "impair": "Odd"
+      }
+    },
+    "systeme_arrosage": {
+      "options": {
+        "boyau": "Hose or sprinkler",
+        "gicleurs": "Automatic sprinklers"
       }
     }
   },
@@ -854,7 +1126,7 @@
       "name": "Info-Travaux alerts"
     },
     "conseil_activites": {
-      "name": "Council and activities"
+      "name": "City calendars"
     },
     "nouvelles": {
       "name": "City news"
@@ -870,6 +1142,18 @@
     },
     "plage": {
       "name": "Léo-Jacques park beach"
+    },
+    "bibliotheque": {
+      "name": "Library"
+    },
+    "arrosage": {
+      "name": "Lawn watering"
+    },
+    "ecoparc": {
+      "name": "Ecoparc"
+    },
+    "compteur_eau": {
+      "name": "Water meter"
     }
   }
 }

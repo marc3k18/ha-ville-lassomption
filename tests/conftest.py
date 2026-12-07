@@ -2,6 +2,7 @@
 
 from collections.abc import Generator
 from datetime import UTC, date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -18,6 +19,7 @@ from custom_components.ville_lassomption.city import (
     CityEvent,
     NewsItem,
     Rink,
+    parse_ecoparc,
 )
 from custom_components.ville_lassomption.const import DOMAIN, NAME, RESULT_NO_NOTICE, RESULT_OK
 from custom_components.ville_lassomption.parser import parse_response
@@ -127,6 +129,21 @@ BEACH = Beach(
 )
 EMPTY_BEACH = Beach(None, None, None, None, None, None, None)
 
+FIXTURES = Path(__file__).parent / "fixtures"
+ECOPARC_PAGE = (FIXTURES / "ecoparc.html").read_text(encoding="utf-8")
+ECOPARC = parse_ecoparc(ECOPARC_PAGE)
+CATEGORIES = {
+    "culturel": (CityEvent(date(2026, 12, 13), "Spectacle - Noël ensemble", None, "culturel"),),
+    "sport_loisirs": (),
+    "cour_municipale": (
+        CityEvent(date(2026, 12, 9), "Séance de la cour municipale", None, "cour_municipale"),
+    ),
+    "autres": (CityEvent(date(2026, 12, 6), "La guignolée", None, "autres"),),
+    "biblio_bibliotheque": (
+        CityEvent(date(2026, 12, 12), "Créez à la succursale Gareau", None, "biblio_bibliotheque"),
+    ),
+}
+
 NEW_RINK = Rink("3_7", "Parc Nouveau", "ouverte_passable", None, None, None, None, None, None)
 
 
@@ -151,10 +168,20 @@ def mock_sources() -> Generator[SimpleNamespace]:
         patch(f"{API}.async_read_rinks", AsyncMock(return_value=(RINKS, OK))) as rinks,
         patch(f"{API}.async_read_taxes", AsyncMock(return_value=(TAXES, OK))) as taxes,
         patch(f"{API}.async_read_beach", AsyncMock(return_value=(BEACH, OK))) as beach,
+        patch(f"{API}.async_read_categories", AsyncMock(return_value=(CATEGORIES, OK))) as categories,
+        patch(f"{API}.async_read_ecoparc", AsyncMock(return_value=(ECOPARC, OK))) as ecoparc,
         patch(f"{API}.async_find_sector", AsyncMock(return_value="est")) as sector,
     ):
         yield SimpleNamespace(
-            calendar=calendar, alerts=alerts, news=news, rinks=rinks, taxes=taxes, beach=beach, sector=sector
+            calendar=calendar,
+            alerts=alerts,
+            news=news,
+            rinks=rinks,
+            taxes=taxes,
+            beach=beach,
+            categories=categories,
+            ecoparc=ecoparc,
+            sector=sector,
         )
 
 

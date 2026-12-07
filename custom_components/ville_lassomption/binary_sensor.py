@@ -27,6 +27,7 @@ from .coordinator import (
     VilleLAssomptionCoordinator,
 )
 from .entity import KeptDataEntity, VilleLAssomptionDiagnosticEntity, VilleLAssomptionEntity
+from .schedules import EcoparcOpenBinarySensor, WateringNowBinarySensor, WateringTodayBinarySensor
 from .sensor import beach_attributes, parking_attributes
 
 PARALLEL_UPDATES = 0
@@ -52,6 +53,10 @@ async def async_setup_entry(
             entities.append(CollectionDayBinarySensor(data.calendar, kind, TOMORROW))
     if data.beach is not None:
         entities.append(BeachSupervisedBinarySensor(data.beach))
+    if data.watering is not None:
+        entities += [WateringNowBinarySensor(entry), WateringTodayBinarySensor(entry)]
+    if data.ecoparc is not None:
+        entities.append(EcoparcOpenBinarySensor(data.ecoparc))
     async_add_entities(entities)
 
 

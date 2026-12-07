@@ -14,6 +14,8 @@ from custom_components.ville_lassomption.const import (
     ALERT_ZONES_URL,
     ALERTS_URL,
     CALENDAR_URL,
+    ECOPARC_URL,
+    LIBRARY_CALENDAR_URL,
     NEWS_URL,
     POPUP_URL,
     RESULT_BAD_ANSWER,
@@ -30,7 +32,7 @@ from custom_components.ville_lassomption.const import (
     TAXES_URL,
 )
 
-from .conftest import ALLOWED_BODY
+from .conftest import ALLOWED_BODY, ECOPARC_PAGE
 
 
 def client(hass: HomeAssistant) -> VilleLAssomptionClient:
@@ -238,4 +240,48 @@ async def test_find_sector_error(hass: HomeAssistant, aioclient_mock: AiohttpCli
     aioclient_mock.get(SECTORS_URL.format(layer=SECTOR_LAYERS[SECTOR_EAST]), json={"error": "panne"})
     with pytest.raises(VilleLAssomptionError) as err:
         await client(hass).async_find_sector(45.83, -73.42)
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+async def test_read_categories(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    for month, year in ((12, 2026), (1, 2027), (2, 2027)):
+        aioclient_mock.get(
+            CALENDAR_URL.format(month=month, year=year),
+            params={"categorie[]": "14"},
+            text=page("Spectacle de Noël") if month == 12 else page(),
+        )
+        aioclient_mock.get(
+            LIBRARY_CALENDAR_URL.format(month=month, year=year),
+            params={"categorie[]": "18"},
+            text=page("Exposition") if month == 1 else page(),
+        )
+    found, reading = await client(hass).async_read_categories(
+        date(2026, 12, 7), ("culturel", "biblio_expositions")
+    )
+    assert reading.result == RESULT_OK
+    assert [(e.title, e.kind) for e in found["culturel"]] == [("Spectacle de Noël", "culturel")]
+    assert [(e.day, e.kind) for e in found["biblio_expositions"]] == [
+        (date(2027, 1, 10), "biblio_expositions")
+    ]
+    assert aioclient_mock.call_count == 6
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(
+        CALENDAR_URL.format(month=12, year=2026), params={"categorie[]": "6"}, text="<html></html>"
+    )
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_categories(date(2026, 12, 7), ("sport_loisirs",))
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+async def test_read_ecoparc(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(ECOPARC_URL, text=ECOPARC_PAGE)
+    hours, reading = await client(hass).async_read_ecoparc()
+    assert reading.result == RESULT_OK
+    assert len(hours.seasons) == 2
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(ECOPARC_URL, text="<html>Bienvenue</html>")
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_ecoparc()
     assert err.value.reading.result == RESULT_BAD_ANSWER

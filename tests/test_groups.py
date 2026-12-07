@@ -150,7 +150,7 @@ async def test_everything_off(
     entry = make_entry(**{**ALL_OFF, CONF_DOG_LICENCE: True})
     await setup(hass, entry)
 
-    assert keys(hass, entry) == {"calendrier_licence_chien", "groupes_actives"}
+    assert keys(hass, entry) == {"calendrier_licence_chien", "groupes_actives", "resume_du_jour"}
     groups = state(hass, entry, "sensor", "groupes_actives")
     assert groups.state == "1"
     assert groups.attributes["licence_chien"] is True
@@ -185,10 +185,17 @@ async def test_city_calendars_without_collections(
     assert keys(hass, entry) == {
         "calendrier_conseil",
         "calendrier_activites",
+        "calendrier_sport_loisirs",
+        "calendrier_culturel",
+        "calendrier_cour_municipale",
+        "calendrier_autres",
         "derniere_lecture_calendrier",
         "resultat_lecture_calendrier",
+        "derniere_lecture_categories",
+        "resultat_lecture_categories",
         "lire_maintenant",
         "groupes_actives",
+        "resume_du_jour",
     }
     council = state(hass, entry, "calendar", "calendrier_conseil")
     assert council.attributes["message"] == "Séance ordinaire du conseil"

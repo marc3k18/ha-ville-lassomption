@@ -15,32 +15,45 @@ from homeassistant.helpers.event import async_track_time_change
 from .api import VilleLAssomptionClient, VilleLAssomptionError
 from .city import COLLECTION_KINDS, KIND_ACTIVITY, KIND_COUNCIL
 from .const import (
+    CITY_CATEGORIES,
     CONF_ALERTS,
     CONF_BEACH,
     CONF_CITY_CALENDARS,
+    CONF_CIVIC_PARITY,
     CONF_COLLECTIONS,
+    CONF_ECOPARC,
+    CONF_LIBRARY,
     CONF_NEWS,
     CONF_PARKING,
     CONF_RINKS,
     CONF_SECTOR,
     CONF_TAXES,
+    CONF_WATERING,
+    CONF_WATERING_SYSTEM,
     DEVICE_RINKS,
     DOMAIN,
     ISSUE_BAD_ANSWER,
     ISSUE_NO_SECTOR,
+    LIBRARY_CATEGORIES,
+    PARITY_EVEN,
+    SYSTEM_HOSE,
 )
 from .coordinator import (
     AlertsCoordinator,
     BeachCoordinator,
     CalendarCoordinator,
+    CategoriesCoordinator,
+    EcoparcCoordinator,
     NewsCoordinator,
     RinksCoordinator,
     TaxesCoordinator,
     VilleLAssomptionConfigEntry,
     VilleLAssomptionCoordinator,
     VilleLAssomptionData,
+    WateringRule,
     enabled_groups,
 )
+from .entity import main_device_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,6 +102,16 @@ def _calendar_kinds(groups: frozenset[str]) -> tuple[str, ...]:
     if CONF_CITY_CALENDARS in groups:
         kinds += (KIND_COUNCIL, KIND_ACTIVITY)
     return kinds
+
+
+def _category_keys(groups: frozenset[str]) -> tuple[str, ...]:
+    """Les catégories des calendriers de la Ville et de la bibliothèque dont on a besoin."""
+    keys: tuple[str, ...] = ()
+    if CONF_CITY_CALENDARS in groups:
+        keys += tuple(CITY_CATEGORIES)
+    if CONF_LIBRARY in groups:
+        keys += tuple(LIBRARY_CATEGORIES)
+    return keys
 
 
 @callback
@@ -140,9 +163,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
         rinks=RinksCoordinator(hass, entry, client) if CONF_RINKS in groups else None,
         taxes=TaxesCoordinator(hass, entry, client) if CONF_TAXES in groups else None,
         beach=BeachCoordinator(hass, entry, client) if CONF_BEACH in groups else None,
+        ecoparc=EcoparcCoordinator(hass, entry, client) if CONF_ECOPARC in groups else None,
+        categories=(
+            CategoriesCoordinator(hass, entry, client, keys) if (keys := _category_keys(groups)) else None
+        ),
         groups=groups,
     )
+    if CONF_WATERING in groups:
+        data.watering = WateringRule(
+            entry.options.get(CONF_CIVIC_PARITY, PARITY_EVEN),
+            entry.options.get(CONF_WATERING_SYSTEM, SYSTEM_HOSE),
+            data.parking,
+            data.news,
+        )
     entry.runtime_data = data
+    data.main_device_id = (
+        dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **main_device_info(entry)).id
+    )
 
     @callback
     def _night_changed(_now: datetime) -> None:

@@ -13,12 +13,16 @@ Les données publiques de la Ville de L'Assomption (Québec) dans Home Assistant
 - le **stationnement de nuit dans la rue**, permis ou interdit, selon l'avis publié chaque jour;
 - les **collectes** (déchets, recyclage, organiques, encombrants, gazon et feuilles) de votre secteur,
   en calendriers et en capteurs « prochaine collecte dans X jours »;
-- les **séances du conseil** et les **activités** de la Ville, en calendriers;
+- les **séances du conseil**, les **activités** de la Ville et un calendrier par catégorie (sport et
+  loisirs, culturel, cour municipale, autres);
 - les **alertes Info-Travaux** (bris d'aqueduc, avis d'ébullition, travaux, rues fermées), avec une
   alerte « près de chez moi »;
 - la **dernière nouvelle** publiée par la Ville;
 - les échéances des **taxes municipales**;
-- en option, l'état des **patinoires extérieures** et des rappels pour la **licence de chien**.
+- un **résumé du jour**, prêt pour une notification ou une annonce vocale;
+- en option : les **patinoires extérieures**, la **plage du parc Léo-Jacques**, les calendriers de la
+  **bibliothèque**, l'**arrosage des pelouses** (permis maintenant ou non), les heures de
+  l'**écoparc** de la MRC, et des rappels pour la **licence de chien** et la **lecture du compteur d'eau**.
 
 Chaque groupe s'active ou se désactive dans les options : un groupe désactivé n'a aucune entité et
 son site n'est pas lu.
@@ -56,14 +60,14 @@ Chaque groupe a son propre appareil, rattaché à l'appareil **Ville de L'Assomp
 
 | Appareil | Contenu |
 | --- | --- |
-| Ville de L'Assomption | Le diagnostic, le bouton **Lire maintenant** et le capteur **Groupes activés**. |
+| Ville de L'Assomption | Le **Résumé du jour**, le diagnostic, le bouton **Lire maintenant** et le capteur **Groupes activés**. |
 | Stationnement de nuit | Permis cette nuit, État, Avis de la page d'accueil. |
 | Collecte : déchets, recyclage, organiques, encombrants, gazon et feuilles | Un appareil par type : son calendrier, Aujourd'hui, Demain, Jours avant la prochaine. |
 | Alertes Info-Travaux | Les alertes et l'événement Nouvelle alerte. |
-| Conseil et activités | Les deux calendriers. |
+| Calendriers de la Ville | Séances du conseil, activités et un calendrier par catégorie. |
 | Nouvelles de la Ville | Dernière nouvelle. |
 | Taxes municipales | Le calendrier et Jours avant le prochain versement. |
-| Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
+| Bibliothèque, Arrosage des pelouses, Écoparc, Compteur d'eau, Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
 
 Le nom d'une entité commence par le nom de son appareil : « Collecte : recyclage Demain ». Une
 installation existante garde ses entity_id; seuls les noms affichés changent.
@@ -90,13 +94,20 @@ Pour chaque type de collecte (déchets, recyclage, matières organiques, encombr
 Les déchets et les encombrants sont ramassés par secteur (est ou ouest). Les autres collectes sont
 les mêmes pour toute la ville.
 
-### Conseil et activités
+### Calendriers de la Ville
 
 | Entité | Description |
 | --- | --- |
 | `calendar` Séances du conseil | Les séances du conseil municipal. |
-| `calendar` Activités de la Ville | Les autres événements du calendrier de la Ville. |
-| `sensor` Dernière nouvelle | Le titre de la dernière nouvelle. Attributs : le texte au complet, la date et le lien. |
+| `calendar` Activités de la Ville | Les autres événements du calendrier de la Ville (sauf les collectes). |
+| `calendar` Sport et loisirs, Culturel, Cour municipale, Autres événements | Un calendrier par catégorie du [calendrier de la Ville](https://www.ville.lassomption.qc.ca/calendrier/), pour le mois en cours et les deux suivants. |
+| `sensor` Dernière nouvelle | Appareil Nouvelles de la Ville. Le titre de la dernière nouvelle. Attributs : le texte au complet, la date et le lien. |
+
+### Bibliothèque (option)
+
+Un calendrier par catégorie du [calendrier de la bibliothèque](https://www.ville.lassomption.qc.ca/calendrier-des-activites-bibliotheque/) :
+activités pour adolescents, pour adultes, pour jeunes, bibliothèque et expositions. Le mois en cours et
+les deux suivants.
 
 ### Alertes Info-Travaux
 
@@ -147,6 +158,74 @@ de la Ville, lue chaque heure. La Ville l'écrit à la main pendant l'été.
 Hors saison, rien n'est publié : les entités sont inconnues et le résultat de lecture est « OK,
 aucun avis », sans alerte.
 
+### Arrosage des pelouses (option)
+
+La règle vient de la page [Arrosage des pelouses](https://www.ville.lassomption.qc.ca/arrosage-des-pelouses/)
+(règlement 293-2022) : du 1er mai au 15 septembre, les jours pairs pour un numéro civique pair et les
+jours impairs pour un numéro impair. Boyau ou tourniquet : 6 h à 8 h et 19 h à 22 h. Gicleurs
+automatiques : 6 h à 8 h et 22 h à minuit. Le numéro civique (pair ou impair) et le système se
+choisissent dans les options.
+
+| Entité | Description |
+| --- | --- |
+| `binary_sensor` Permis maintenant | Allumé pendant une période d'arrosage permise. Attributs : **Pourquoi**, interdiction temporaire, début et fin de la période, heures permises. |
+| `binary_sensor` Permis aujourd'hui | Allumé toute la journée quand c'est votre jour d'arrosage. |
+| `sensor` Prochaine période | Début de la période en cours, sinon de la prochaine. |
+| `calendar` Arrosage des pelouses | Chaque période permise. Pratique pour piloter un arrosage automatique. |
+
+**Interdiction temporaire** : quand l'avis de la page d'accueil ou la dernière nouvelle (de moins de
+deux semaines) parle d'arrosage interdit ou défendu, l'arrosage passe à « non permis » et l'attribut
+Pourquoi cite l'avis. Une « levée de l'interdiction » est ignorée. C'est une détection par mots : il
+faut que le groupe Stationnement de nuit ou Dernière nouvelle soit activé.
+
+### Écoparc (option)
+
+Les heures viennent de la page [Coordonnées et horaires](https://www.mrclassomption.qc.ca/services/amenagement-du-territoire/environnement/gestion-des-matieres-residuelles/ecoparcs/coordonnees-et-horaires)
+de la MRC de L'Assomption, lue une fois par jour (134, chemin des Commissaires).
+
+| Entité | Description |
+| --- | --- |
+| `binary_sensor` Ouvert | Allumé pendant les heures d'ouverture. Attributs : les heures d'aujourd'hui, début et fin de l'ouverture visée. |
+| `sensor` Prochaine ouverture | Début de l'ouverture en cours, sinon de la prochaine. |
+| `calendar` Écoparc | Les heures d'ouverture, jour par jour. |
+
+Les jours fermés et les heures spéciales écrits sur la page (24, 25 et 31 décembre, 1er janvier, 26
+décembre et 2 janvier) sont pris en compte.
+
+### Compteur d'eau (option)
+
+La Ville demande la lecture annuelle du compteur d'eau vers la mi-juillet, à retourner dans les 30
+jours ([page Compteur d'eau](https://www.ville.lassomption.qc.ca/compteur-eau/)). Règle fixe : rien
+n'est lu.
+
+| Entité | Description |
+| --- | --- |
+| `calendar` Compteur d'eau | La demande (15 juillet) et le dernier jour pour retourner la lecture (14 août). |
+| `sensor` Jours avant la prochaine étape | Attributs : la date, l'étape et le lien du [formulaire de lecture](https://services.ville.lassomption.qc.ca/compteurs/entree_lecture). |
+
+### Résumé du jour
+
+Le capteur **Résumé du jour** (appareil Ville de L'Assomption) assemble ce qui compte aujourd'hui,
+selon les groupes activés : stationnement de la nuit, collectes d'aujourd'hui et de demain (sinon la
+prochaine), alertes près de chez vous, séance du conseil, versement de taxes dans les 7 jours, arrosage,
+écoparc, plage, licence pour chien et compteur d'eau. Il est refait à minuit, à 6 h et à chaque
+nouvelle lecture.
+
+- État : le nombre de sujets (ex. « 4 sujets aujourd'hui »).
+- Attribut **texte** : le résumé complet, prêt pour une notification. Attribut **lignes** : chaque phrase.
+
+Exemple de texte :
+
+```text
+Bonjour! Voici les nouvelles municipales pour aujourd'hui :
+- Stationnement de nuit permis dans les rues cette nuit.
+- Collecte du recyclage demain.
+- Aucune alerte Info-Travaux près de chez vous.
+- Écoparc ouvert aujourd'hui de 8 h 30 à 17 h.
+```
+
+Le texte est assemblé par l'intégration, sans service externe.
+
 ### Diagnostic
 
 Ces entités sont dans la section « Diagnostic » de l'appareil. Elles restent disponibles même quand
@@ -163,7 +242,7 @@ HTTP, etc.) viennent avec le groupe Stationnement de nuit.
 | `sensor` Code HTTP | Le code HTTP de la dernière réponse (200 quand tout va bien). |
 | `sensor` Durée de la lecture | En millisecondes. Désactivé par défaut. |
 | `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles, patinoires et taxes. Attributs du résultat : erreur, code HTTP, durée. |
-| `sensor` Dernière lecture et Résultat de la lecture, pour la plage | Quand l'option est activée. |
+| `sensor` Dernière lecture et Résultat de la lecture, pour la plage, les calendriers par catégorie et l'écoparc | Quand le groupe est activé. |
 | `sensor` Groupes activés | Le nombre de groupes activés. Attributs : chaque groupe, activé ou non. |
 | `button` Lire maintenant | Relit toutes les sources sans attendre. |
 
@@ -181,6 +260,8 @@ contiennent aussi la réponse brute du site et le détail de chaque source.
 | Patinoires | Aux 30 minutes. |
 | Taxes municipales | Aux 12 heures. |
 | Plage | Chaque heure. |
+| Calendriers par catégorie (Ville et bibliothèque) | Aux 12 heures. |
+| Écoparc | Une fois par jour. |
 
 À minuit et à 6 h, l'état du stationnement est recalculé à la seconde près. Si une source ne répond
 pas, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
@@ -197,12 +278,18 @@ Options (**Paramètres > Appareils et services > Ville de L'Assomption > Configu
 | Stationnement de nuit | Activé | Stationnement, avis de la page d'accueil et leur diagnostic. |
 | Collectes | Activé | Calendriers et capteurs des collectes. |
 | Alertes Info-Travaux | Activé | Alertes, alerte près de chez moi et événement Nouvelle alerte. |
-| Séances du conseil et activités | Activé | Les deux calendriers. |
+| Calendriers de la Ville | Activé | Séances du conseil, activités et calendriers par catégorie. |
 | Dernière nouvelle | Activé | Le capteur Dernière nouvelle. |
 | Patinoires extérieures | Désactivé | Un capteur par patinoire. |
 | Taxes municipales | Activé | Le calendrier et le capteur des taxes. |
 | Rappels de la licence pour chien | Désactivé | Le calendrier Licence pour chien. |
 | Plage du parc Léo-Jacques | Désactivé | État, qualité de l'eau et surveillance (l'été). |
+| Calendriers de la bibliothèque | Désactivé | Un calendrier par catégorie de la bibliothèque. |
+| Arrosage des pelouses | Désactivé | Arrosage permis maintenant et aujourd'hui, prochaine période, calendrier. |
+| Heures de l'écoparc de la MRC | Désactivé | Ouvert, prochaine ouverture, calendrier. |
+| Rappels de la lecture du compteur d'eau | Désactivé | Le calendrier et le capteur du compteur d'eau. |
+| Numéro civique de la maison | Pair | Pour l'arrosage : jours pairs ou impairs. |
+| Système d'arrosage | Boyau ou tourniquet | Pour l'arrosage : boyau ou tourniquet, ou gicleurs automatiques. |
 | Secteur de collecte | Trouvé | Est ou ouest. Sert aux déchets et aux encombrants. |
 | Rayon des alertes | 500 m | Une alerte plus proche allume « Alerte près de chez moi ». |
 
@@ -219,6 +306,9 @@ alerte apparaît dans **Paramètres > Réparations** : choisir le secteur dans l
 - Rappeler un versement de taxes une semaine avant l'échéance.
 - Être averti d'un bris d'aqueduc ou d'un avis d'ébullition près de chez soi.
 - Afficher les collectes et les séances du conseil dans la carte calendrier d'un tableau de bord.
+- Recevoir le résumé du jour chaque matin, ou l'entendre sur un haut-parleur.
+- Démarrer l'arrosage automatique seulement pendant une période permise.
+- Savoir si l'écoparc est ouvert avant de charger la remorque.
 
 ## Installation
 
@@ -299,6 +389,30 @@ actions:
         le {{ state_attr('sensor.taxes_municipales_jours_avant_le_prochain_versement', 'jour') }}.
 ```
 
+```yaml
+alias: Résumé du jour
+triggers:
+  - trigger: time
+    at: "07:00:00"
+actions:
+  - action: notify.notify
+    data:
+      title: Ville de L'Assomption
+      message: "{{ state_attr('sensor.ville_de_l_assomption_resume_du_jour', 'texte') }}"
+```
+
+```yaml
+alias: Arrosage automatique
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.arrosage_des_pelouses_permis_maintenant
+    to: "on"
+actions:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.arrosage
+```
+
 ## Limites connues
 
 - L'intégration lit le pop-up de la page d'accueil. Si la Ville change son site, la lecture peut
@@ -310,6 +424,12 @@ actions:
   apparaît à la lecture suivante (aux 12 heures, ou avec **Lire maintenant**).
 - Les dates des taxes sont publiées une fois par année, en général en janvier. Avant, le capteur
   du prochain versement est vide.
+- Les calendriers par catégorie couvrent le mois en cours et les deux suivants.
+- L'interdiction temporaire d'arrosage est repérée par mots dans l'avis et la dernière nouvelle : une
+  annonce faite ailleurs (réseaux sociaux, carte Info-Travaux) n'est pas vue.
+- Les heures de l'écoparc suivent la page de la MRC. Les jours fériés ne sont pas calculés : seules les
+  dates écrites sur la page comptent.
+- La date de la demande de lecture du compteur d'eau est approximative (« mi-juillet »).
 - L'état de la plage est écrit à la main par la Ville, l'été seulement. Il peut tarder.
 - La carte Info-Travaux efface les fiches terminées : une alerte finie disparaît de la liste.
 - La distance d'une alerte est mesurée jusqu'au point de la fiche; la zone touchée, quand la Ville

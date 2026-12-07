@@ -11,12 +11,14 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.ville_lassomption.api import Reading, VilleLAssomptionError
 from custom_components.ville_lassomption.const import (
     CONF_ALERTS,
+    CONF_CIVIC_PARITY,
     CONF_COLLECTIONS,
     CONF_DOG_LICENCE,
     CONF_RADIUS,
     CONF_RINKS,
     CONF_SECTOR,
     CONF_TAXES,
+    CONF_WATERING_SYSTEM,
     DOMAIN,
     GROUP_DEFAULTS,
     NAME,
@@ -93,7 +95,14 @@ async def test_options_flow(
     suggested = {key.schema: key.default() for key in result["data_schema"].schema if callable(key.default)}
     assert suggested[CONF_TAXES] is True
     assert suggested[CONF_RINKS] is False
-    choice = {**GROUP_DEFAULTS, CONF_RINKS: True, CONF_SECTOR: "ouest", CONF_RADIUS: 1000}
+    choice = {
+        **GROUP_DEFAULTS,
+        CONF_RINKS: True,
+        CONF_SECTOR: "ouest",
+        CONF_RADIUS: 1000,
+        CONF_CIVIC_PARITY: "impair",
+        CONF_WATERING_SYSTEM: "gicleurs",
+    }
     result = await hass.config_entries.options.async_configure(result["flow_id"], choice)
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY

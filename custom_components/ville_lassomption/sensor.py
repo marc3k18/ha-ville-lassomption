@@ -21,6 +21,7 @@ from .city import COLLECTION_KINDS, RINK_CONDITIONS, WATER_QUALITIES, french_dat
 from .const import (
     BEACH_PAGE_URL,
     CONF_COLLECTIONS,
+    CONF_WATER_METER,
     DEVICE_ALERTS,
     DEVICE_BEACH,
     DEVICE_COLLECTION,
@@ -112,6 +113,13 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Ajoute les capteurs."""
+    from .schedules import (  # noqa: PLC0415
+        EcoparcNextOpeningSensor,
+        NextWateringSensor,
+        SummarySensor,
+        WaterMeterSensor,
+    )
+
     data = entry.runtime_data
     entities: list[SensorEntity] = []
     if data.parking is not None:
@@ -127,7 +135,13 @@ async def async_setup_entry(
         entities.append(NextTaxPaymentSensor(data.taxes))
     if data.beach is not None:
         entities += [BeachStatusSensor(data.beach), BeachWaterQualitySensor(data.beach)]
-    entities.append(GroupsSensor(entry))
+    if data.watering is not None:
+        entities.append(NextWateringSensor(entry))
+    if data.ecoparc is not None:
+        entities.append(EcoparcNextOpeningSensor(data.ecoparc))
+    if CONF_WATER_METER in data.groups:
+        entities.append(WaterMeterSensor(entry))
+    entities += [GroupsSensor(entry), SummarySensor(entry)]
     for source in data.sources:
         if source.source != SOURCE_PARKING:
             entities.extend(

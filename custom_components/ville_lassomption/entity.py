@@ -15,15 +15,27 @@ from .coordinator import SourceCoordinator, VilleLAssomptionConfigEntry
 
 def device_info(entry: VilleLAssomptionConfigEntry, device: str | None) -> DeviceInfo:
     """L'appareil Ville de L'Assomption (technique), ou l'appareil d'un groupe relié à lui."""
-    main = (DOMAIN, entry.entry_id)
-    common = DeviceInfo(manufacturer=NAME, entry_type=DeviceEntryType.SERVICE, configuration_url=BASE_URL)
     if device is None:
-        return DeviceInfo(**common, identifiers={main}, name=NAME, model="Site web")
+        return main_device_info(entry)
     return DeviceInfo(
-        **common,
+        manufacturer=NAME,
+        entry_type=DeviceEntryType.SERVICE,
+        configuration_url=BASE_URL,
         identifiers={(DOMAIN, f"{entry.entry_id}_{device}")},
         translation_key=device,
-        via_device=main,
+        via_device_id=entry.runtime_data.main_device_id,
+    )
+
+
+def main_device_info(entry: VilleLAssomptionConfigEntry) -> DeviceInfo:
+    """L'appareil technique Ville de L'Assomption."""
+    return DeviceInfo(
+        manufacturer=NAME,
+        entry_type=DeviceEntryType.SERVICE,
+        configuration_url=BASE_URL,
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=NAME,
+        model="Site web",
     )
 
 
