@@ -10,7 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 import pytest
 
-from custom_components.ville_lassomption.city import NewsItem
+from custom_components.ville_lassomption.api import CalendarData
+from custom_components.ville_lassomption.city import CityEvent, NewsItem
 from custom_components.ville_lassomption.const import (
     CONF_CIVIC_PARITY,
     CONF_DOG_LICENCE,
@@ -243,3 +244,25 @@ async def test_summary_nothing(
     summary = state(hass, entry, "sensor", "resume_du_jour")
     assert summary.state == "Rien de spécial aujourd'hui"
     assert summary.attributes["texte"].endswith("Rien de spécial aujourd'hui.")
+
+
+@pytest.mark.freeze_time("2026-12-07 03:40:00-05:00")
+async def test_summary_next_collections_same_day(
+    hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace
+) -> None:
+    """Deux collectes le même jour, plus tard dans la semaine : une seule phrase."""
+    mock_sources.calendar.return_value = (
+        CalendarData(
+            (
+                CityEvent(date(2026, 12, 10), "Collecte des matières recyclables", None, "recyclage"),
+                CityEvent(date(2026, 12, 10), "Collecte des matières organiques", None, "organiques"),
+            ),
+            date(2026, 11, 1),
+            date(2026, 12, 1),
+        ),
+        OK,
+    )
+    entry = make_entry(**{**ALL_OFF, "collectes": True, CONF_SECTOR: "est"})
+    await setup(hass, entry)
+    lines = state(hass, entry, "sensor", "resume_du_jour").attributes["lignes"]
+    assert lines == ["Prochaine collecte : recyclage et matières organiques jeudi."]

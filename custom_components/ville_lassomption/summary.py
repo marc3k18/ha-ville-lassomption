@@ -76,8 +76,10 @@ def _collections(data: VilleLAssomptionData, today: date) -> list[str]:
     upcoming = [(event.day, kind) for kind in kinds if (event := calendar.next_event(kind, today))]
     if not upcoming:
         return []
-    day, kind = min(upcoming)
-    return [f"Prochaine collecte : {COLLECTION_SHORT_NAMES[kind]} {_when(day, today)}."]
+    day = min(day for day, _kind in upcoming)
+    names = [COLLECTION_SHORT_NAMES[kind] for found, kind in upcoming if found == day]
+    joined = ", ".join(names[:-1]) + f" et {names[-1]}" if len(names) > 1 else names[0]
+    return [f"Prochaine collecte : {joined} {_when(day, today)}."]
 
 
 def _alerts(data: VilleLAssomptionData) -> list[str]:
