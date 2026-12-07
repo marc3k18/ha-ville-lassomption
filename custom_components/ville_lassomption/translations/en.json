@@ -2,7 +2,13 @@
   "config": {
     "step": {
       "user": {
-        "description": "Adds the night parking status and the home page notices of the Ville de L'Assomption (Québec). Home Assistant will check the city's web site every 15 minutes."
+        "description": "Adds the night parking status, the collection calendars, the water and roadwork alerts and the news of the Ville de L'Assomption (Québec). Check your collection sector.",
+        "data": {
+          "secteur": "Collection sector"
+        },
+        "data_description": {
+          "secteur": "Garbage and bulky items are collected by sector. It is found from your home address when possible."
+        }
       }
     },
     "error": {
@@ -46,6 +52,150 @@
       },
       "site_joignable": {
         "name": "City web site reachable"
+      },
+      "collecte_dechets_aujourd_hui": {
+        "name": "Garbage collection today",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_dechets_demain": {
+        "name": "Garbage collection tomorrow",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_recyclage_aujourd_hui": {
+        "name": "Recycling collection today",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_recyclage_demain": {
+        "name": "Recycling collection tomorrow",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_organiques_aujourd_hui": {
+        "name": "Organic waste collection today",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_organiques_demain": {
+        "name": "Organic waste collection tomorrow",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_encombrants_aujourd_hui": {
+        "name": "Bulky items collection today",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_encombrants_demain": {
+        "name": "Bulky items collection tomorrow",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_gazon_feuilles_aujourd_hui": {
+        "name": "Grass and leaves collection today",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_gazon_feuilles_demain": {
+        "name": "Grass and leaves collection tomorrow",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "alerte_pres_de_chez_moi": {
+        "name": "Alert near home",
+        "state_attributes": {
+          "titre": {
+            "name": "Title"
+          },
+          "texte": {
+            "name": "Text"
+          },
+          "alertes": {
+            "name": "Alerts"
+          },
+          "rayon_m": {
+            "name": "Radius (m)"
+          },
+          "carte": {
+            "name": "Map"
+          }
+        }
+      },
+      "ebullition_pres_de_chez_moi": {
+        "name": "Boil water notice near home",
+        "state_attributes": {
+          "titre": {
+            "name": "Title"
+          },
+          "texte": {
+            "name": "Text"
+          },
+          "carte": {
+            "name": "Map"
+          }
+        }
       }
     },
     "sensor": {
@@ -125,11 +275,336 @@
             "name": "Error"
           }
         }
+      },
+      "prochaine_collecte_dechets": {
+        "name": "Next garbage collection in",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "secteur": {
+            "name": "Sector"
+          }
+        }
+      },
+      "prochaine_collecte_recyclage": {
+        "name": "Next recycling collection in",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "secteur": {
+            "name": "Sector"
+          }
+        }
+      },
+      "prochaine_collecte_organiques": {
+        "name": "Next organic waste collection in",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "secteur": {
+            "name": "Sector"
+          }
+        }
+      },
+      "prochaine_collecte_encombrants": {
+        "name": "Next bulky items collection in",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "secteur": {
+            "name": "Sector"
+          }
+        }
+      },
+      "prochaine_collecte_gazon_feuilles": {
+        "name": "Next grass and leaves collection in",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "secteur": {
+            "name": "Sector"
+          }
+        }
+      },
+      "alertes_en_cours": {
+        "name": "Current alerts",
+        "state_attributes": {
+          "alertes": {
+            "name": "Alerts"
+          },
+          "pres_de_chez_moi": {
+            "name": "Near home"
+          },
+          "rayon_m": {
+            "name": "Radius (m)"
+          },
+          "carte": {
+            "name": "Map"
+          }
+        }
+      },
+      "derniere_alerte": {
+        "name": "Latest alert",
+        "state_attributes": {
+          "titre": {
+            "name": "Title"
+          },
+          "texte": {
+            "name": "Text"
+          },
+          "type": {
+            "name": "Type"
+          },
+          "debut": {
+            "name": "Start"
+          },
+          "fin": {
+            "name": "End"
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
+          "pres_de_chez_moi": {
+            "name": "Near home"
+          },
+          "carte": {
+            "name": "Map"
+          }
+        }
+      },
+      "derniere_nouvelle": {
+        "name": "Latest news",
+        "state_attributes": {
+          "texte": {
+            "name": "Text"
+          },
+          "date": {
+            "name": "Date"
+          },
+          "lien": {
+            "name": "Link"
+          }
+        }
+      },
+      "patinoire": {
+        "name": "Rink {nom}",
+        "state": {
+          "ouverte": "Open",
+          "fermee": "Closed",
+          "ouverte_passable": "Open, fair"
+        },
+        "state_attributes": {
+          "glace": {
+            "name": "Ice"
+          },
+          "horaire_patin": {
+            "name": "Skating hours"
+          },
+          "horaire_hockey": {
+            "name": "Hockey hours"
+          },
+          "commentaires": {
+            "name": "Comments"
+          },
+          "adresse": {
+            "name": "Address"
+          },
+          "glaces": {
+            "name": "Ice sheets"
+          }
+        }
+      },
+      "derniere_lecture_calendrier": {
+        "name": "Last read (calendar)"
+      },
+      "resultat_lecture_calendrier": {
+        "name": "Last read result (calendar)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "derniere_lecture_alertes": {
+        "name": "Last read (Info-Travaux alerts)"
+      },
+      "resultat_lecture_alertes": {
+        "name": "Last read result (Info-Travaux alerts)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "derniere_lecture_nouvelles": {
+        "name": "Last read (news)"
+      },
+      "resultat_lecture_nouvelles": {
+        "name": "Last read result (news)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "derniere_lecture_patinoires": {
+        "name": "Last read (rinks)"
+      },
+      "resultat_lecture_patinoires": {
+        "name": "Last read result (rinks)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
       }
     },
     "button": {
       "lire_maintenant": {
         "name": "Read now"
+      }
+    },
+    "calendar": {
+      "calendrier_dechets": {
+        "name": "Garbage collection"
+      },
+      "calendrier_recyclage": {
+        "name": "Recycling collection"
+      },
+      "calendrier_organiques": {
+        "name": "Organic waste collection"
+      },
+      "calendrier_encombrants": {
+        "name": "Bulky items collection"
+      },
+      "calendrier_gazon_feuilles": {
+        "name": "Grass and leaves collection"
+      },
+      "calendrier_conseil": {
+        "name": "Council meetings"
+      },
+      "calendrier_activites": {
+        "name": "City activities"
+      }
+    },
+    "event": {
+      "nouvelle_alerte": {
+        "name": "New alert",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "nouvelle_alerte": "New alert"
+            }
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "texte": {
+            "name": "Text"
+          },
+          "type": {
+            "name": "Type"
+          },
+          "debut": {
+            "name": "Start"
+          },
+          "fin": {
+            "name": "End"
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
+          "pres_de_chez_moi": {
+            "name": "Near home"
+          }
+        }
       }
     }
   },
@@ -148,6 +623,35 @@
     "reponse_illisible": {
       "title": "The city's web site changed its format",
       "description": "The Ville de L'Assomption web site answered in a format the integration does not understand. The night parking status cannot be trusted until it is fixed. Check for an update of the integration, or open an issue on GitHub with the diagnostics."
+    },
+    "secteur_inconnu": {
+      "title": "Collection sector unknown",
+      "description": "The collection sector could not be found from your home address. Garbage and bulky items entities stay unavailable until you choose East or West in the integration options."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "secteur": "Collection sector",
+          "rayon": "Alert radius around home",
+          "patinoires": "Outdoor rinks"
+        },
+        "data_description": {
+          "secteur": "Garbage and bulky items are collected by sector. It is found from your home address when possible.",
+          "rayon": "An alert (water shut-off, boil water notice, closed street) closer than this, in meters, turns on « Alert near home ».",
+          "patinoires": "Adds one sensor per outdoor rink (open or closed)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "secteur": {
+      "options": {
+        "est": "East",
+        "ouest": "West"
+      }
     }
   }
 }

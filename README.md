@@ -8,8 +8,16 @@
 [![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Licence : MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Savoir dans Home Assistant si le **stationnement de nuit dans la rue** est permis ou interdit à
-L'Assomption (Québec), selon les avis publiés chaque jour par la Ville.
+Les données publiques de la Ville de L'Assomption (Québec) dans Home Assistant :
+
+- le **stationnement de nuit dans la rue**, permis ou interdit, selon l'avis publié chaque jour;
+- les **collectes** (déchets, recyclage, organiques, encombrants, gazon et feuilles) de votre secteur,
+  en calendriers et en capteurs « prochaine collecte dans X jours »;
+- les **séances du conseil** et les **activités** de la Ville, en calendriers;
+- les **alertes Info-Travaux** (bris d'aqueduc, avis d'ébullition, travaux, rues fermées), avec une
+  alerte « près de chez moi »;
+- la **dernière nouvelle** publiée par la Ville;
+- en option, l'état des **patinoires extérieures**.
 
 Projet communautaire indépendant. Il n'est pas lié à la Ville de L'Assomption ni appuyé par elle.
 En cas de doute, l'avis publié sur le [site de la Ville](https://www.ville.lassomption.qc.ca/stationnement-hivernal-vla/)
@@ -21,9 +29,9 @@ Du 15 novembre au 1er avril, le stationnement de nuit dans les rues est interdit
 Certaines nuits, la Ville lève l'interdiction quand la météo le permet et qu'aucune opération
 d'entretien hivernal n'est prévue. L'avis est publié dès 16 h 30 sur la page d'accueil du site.
 
-## Ce que fait l'intégration
+## Stationnement de nuit
 
-Elle lit l'avis de la page d'accueil aux 15 minutes, puis décide pour la nuit en cours ou à venir :
+L'intégration lit l'avis de la page d'accueil aux 15 minutes, puis décide pour la nuit en cours ou à venir :
 
 | Situation | État | Source |
 | --- | --- | --- |
@@ -42,11 +50,54 @@ stationnement.
 
 Toutes les entités sont regroupées dans l'appareil **Ville de L'Assomption**.
 
+### Stationnement et avis
+
 | Entité | Description |
 | --- | --- |
 | `binary_sensor` Stationnement de nuit permis | Allumé quand le stationnement est permis cette nuit. |
 | `sensor` Stationnement de nuit | `permis` ou `interdit`. Attributs : **Pourquoi** (la raison en une phrase), source, nuit, nuit de l'avis, texte de l'avis, page de la Ville. |
 | `sensor` Avis de la page d'accueil | Le titre de l'avis affiché sur la page d'accueil, peu importe le sujet (stationnement, eau, etc.). |
+
+### Collectes
+
+Pour chaque type de collecte (déchets, recyclage, matières organiques, encombrants, gazon et feuilles) :
+
+| Entité | Description |
+| --- | --- |
+| `calendar` Collecte : … | Toutes les dates publiées par la Ville (en général jusqu'à la fin de l'année suivante). |
+| `sensor` Prochaine collecte : …, dans | Nombre de jours avant la prochaine collecte : 0 aujourd'hui, 1 demain. Attributs : date, jour en toutes lettres, titre, secteur. |
+| `binary_sensor` Collecte demain : … | Allumé toute la journée quand la collecte a lieu demain. |
+| `binary_sensor` Collecte aujourd'hui : … | Allumé toute la journée quand la collecte a lieu aujourd'hui. |
+
+Les déchets et les encombrants sont ramassés par secteur (est ou ouest). Les autres collectes sont
+les mêmes pour toute la ville.
+
+### Conseil et activités
+
+| Entité | Description |
+| --- | --- |
+| `calendar` Séances du conseil | Les séances du conseil municipal. |
+| `calendar` Activités de la Ville | Les autres événements du calendrier de la Ville. |
+| `sensor` Dernière nouvelle | Le titre de la dernière nouvelle. Attributs : le texte au complet, la date et le lien. |
+
+### Alertes Info-Travaux
+
+Les alertes viennent de la carte [Info-Travaux](https://bit.ly/Info-travauxVLA) de la Ville.
+
+| Entité | Description |
+| --- | --- |
+| `sensor` Alertes en cours | Nombre d'alertes en cours. Attribut : la liste (titre, texte, type, début, fin, distance). |
+| `sensor` Dernière alerte | Le titre de l'alerte la plus récente (ex. « Bris d'aqueduc : 790, montée Saint-Sulpice »). Attribut : le texte au complet. |
+| `binary_sensor` Alerte près de chez moi | Allumé quand une alerte en cours touche votre adresse ou est à moins du rayon choisi. |
+| `binary_sensor` Avis d'ébullition près de chez moi | Allumé quand un avis d'ébullition en vigueur touche votre adresse ou est proche. |
+| `event` Nouvelle alerte | Se déclenche à chaque nouvelle alerte, avec le titre et le texte. Pratique pour une notification. |
+
+« Chez moi » est l'emplacement de la maison dans **Paramètres > Système > Général**.
+
+### Patinoires (option)
+
+Quand l'option est activée, un capteur par patinoire extérieure : ouverte, fermée ou ouverte
+(glace passable). Attributs : état de la glace, horaires, commentaires, adresse.
 
 ### Diagnostic
 
@@ -55,29 +106,54 @@ le site de la Ville ne répond pas, pour montrer pourquoi.
 
 | Entité | Description |
 | --- | --- |
-| `binary_sensor` Site de la Ville joignable | Allumé quand la dernière lecture a réussi. |
-| `sensor` Dernière lecture | Heure de la dernière tentative de lecture. |
-| `sensor` Dernière lecture réussie | Heure de la dernière lecture réussie. |
-| `sensor` Prochaine lecture | Heure prévue de la prochaine lecture. |
+| `binary_sensor` Site de la Ville joignable | Allumé quand la dernière lecture de l'avis a réussi. |
+| `sensor` Dernière lecture | Heure de la dernière tentative de lecture de l'avis. |
+| `sensor` Dernière lecture réussie | Heure de la dernière lecture réussie de l'avis. |
+| `sensor` Prochaine lecture | Heure prévue de la prochaine lecture de l'avis. |
 | `sensor` Résultat de la dernière lecture | OK avis trouvé, OK aucun avis, site injoignable, erreur HTTP ou réponse illisible. Attribut : le message d'erreur. |
 | `sensor` Code HTTP | Le code HTTP de la dernière réponse (200 quand tout va bien). |
 | `sensor` Durée de la lecture | En millisecondes. Désactivé par défaut. |
-| `button` Lire maintenant | Lit le site sans attendre la prochaine lecture. |
+| `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles et patinoires. Attributs du résultat : erreur, code HTTP, durée. |
+| `button` Lire maintenant | Relit toutes les sources sans attendre. |
 
 Les diagnostics téléchargeables (page de l'intégration, menu, **Télécharger les diagnostics**)
-contiennent aussi la réponse brute du site.
+contiennent aussi la réponse brute du site et le détail de chaque source.
 
 ## Mise à jour des données
 
-- Le site est lu aux 15 minutes, et aussi à 16 h 31, juste après la publication de l'avis du soir.
-- À minuit et à 6 h, l'état est recalculé à la seconde près, sans attendre la prochaine lecture.
-- Le bouton **Lire maintenant** force une lecture.
+| Source | Fréquence |
+| --- | --- |
+| Avis de stationnement | Aux 15 minutes, et à 16 h 31, juste après la publication de l'avis du soir. |
+| Calendrier (collectes, conseil, activités) | Aux 12 heures. À minuit, « demain » devient « aujourd'hui » sans nouvelle lecture. |
+| Alertes Info-Travaux | Aux 15 minutes. |
+| Dernière nouvelle | Chaque heure. |
+| Patinoires | Aux 30 minutes. |
+
+À minuit et à 6 h, l'état du stationnement est recalculé à la seconde près. Si une source ne répond
+pas, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
+
+## Configuration
+
+À l'ajout, l'intégration trouve votre **secteur de collecte** (est ou ouest) à partir de
+l'emplacement de la maison et le propose. Vous pouvez le changer.
+
+Options (**Paramètres > Appareils et services > Ville de L'Assomption > Configurer**) :
+
+| Option | Description |
+| --- | --- |
+| Secteur de collecte | Est ou ouest. Sert aux déchets et aux encombrants. |
+| Rayon des alertes | En mètres (500 par défaut). Une alerte plus proche allume « Alerte près de chez moi ». |
+| Patinoires extérieures | Ajoute un capteur par patinoire. Désactivé par défaut. |
+
+Si le secteur ne peut pas être trouvé (maison hors de L'Assomption, carte de la Ville en panne), une
+alerte apparaît dans **Paramètres > Réparations** : choisir le secteur dans les options.
 
 ## Cas d'usage
 
 - Recevoir une notification en fin d'après-midi quand le stationnement est permis cette nuit.
-- Rappeler de rentrer l'auto dans l'entrée quand il est interdit.
-- Afficher l'état sur un tableau de bord ou une tablette murale.
+- Rappeler de sortir le bac la veille de la collecte (« Collecte demain : … »).
+- Être averti d'un bris d'aqueduc ou d'un avis d'ébullition près de chez soi.
+- Afficher les collectes et les séances du conseil dans la carte calendrier d'un tableau de bord.
 
 ## Installation
 
@@ -110,6 +186,36 @@ actions:
       message: "Stationnement de nuit PERMIS dans les rues de L'Assomption cette nuit."
 ```
 
+```yaml
+alias: Bac de recyclage - rappel
+triggers:
+  - trigger: time
+    at: "19:00:00"
+conditions:
+  - condition: state
+    entity_id: binary_sensor.ville_de_l_assomption_collecte_demain_recyclage
+    state: "on"
+actions:
+  - action: notify.notify
+    data:
+      message: "Collecte du recyclage demain : sortir le bac ce soir."
+```
+
+```yaml
+alias: Alerte Info-Travaux près de chez moi
+triggers:
+  - trigger: state
+    entity_id: event.ville_de_l_assomption_nouvelle_alerte
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.pres_de_chez_moi }}"
+actions:
+  - action: notify.notify
+    data:
+      title: "{{ trigger.to_state.attributes.titre }}"
+      message: "{{ trigger.to_state.attributes.texte }}"
+```
+
 ## Limites connues
 
 - L'intégration lit le pop-up de la page d'accueil. Si la Ville change son site, la lecture peut
@@ -117,12 +223,21 @@ actions:
 - Avant 16 h 30, l'avis de la nuit à venir n'est pas encore publié : l'état suit la règle d'hiver
   (interdit) jusqu'à la publication.
 - Les levées d'interdiction ne s'appliquent pas aux rues où la signalisation l'interdit.
+- Les collectes viennent du calendrier publié par la Ville. Une date changée à la dernière minute
+  apparaît à la lecture suivante (aux 12 heures, ou avec **Lire maintenant**).
+- La carte Info-Travaux efface les fiches terminées : une alerte finie disparaît de la liste.
+- La distance d'une alerte est mesurée jusqu'au point de la fiche; la zone touchée, quand la Ville
+  la dessine, compte aussi.
 
 ## Dépannage
 
 - **Les entités sont indisponibles** : regarder « Résultat de la dernière lecture » et « Code HTTP »
   dans la section Diagnostic. « Site injoignable » veut dire que Home Assistant n'arrive pas à joindre
   le site de la Ville (Internet, DNS, pare-feu).
+- **Les collectes de déchets ou d'encombrants sont indisponibles** : le secteur n'est pas choisi.
+  Le choisir dans les options.
+- **Une source en particulier ne se met pas à jour** : regarder son capteur « Résultat de la lecture »
+  dans la section Diagnostic.
 - **L'état ne correspond pas à l'avis** : lire l'attribut **Pourquoi** du capteur « Stationnement de
   nuit », puis appuyer sur **Lire maintenant**.
 - **Toujours un problème** : ouvrir un [billet](https://github.com/marc3k18/ha-ville-lassomption/issues)

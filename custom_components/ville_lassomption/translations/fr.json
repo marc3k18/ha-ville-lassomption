@@ -2,7 +2,13 @@
   "config": {
     "step": {
       "user": {
-        "description": "Ajoute l'état du stationnement de nuit et les avis de la page d'accueil de la Ville de L'Assomption (Québec). Home Assistant vérifiera le site de la Ville aux 15 minutes."
+        "description": "Ajoute l'état du stationnement de nuit, les calendriers des collectes, les alertes d'eau et de travaux et les nouvelles de la Ville de L'Assomption (Québec). Vérifiez votre secteur de collecte.",
+        "data": {
+          "secteur": "Secteur de collecte"
+        },
+        "data_description": {
+          "secteur": "Les déchets et les encombrants sont ramassés par secteur. Il est trouvé à partir de l'adresse de la maison quand c'est possible."
+        }
       }
     },
     "error": {
@@ -46,6 +52,150 @@
       },
       "site_joignable": {
         "name": "Site de la Ville joignable"
+      },
+      "collecte_dechets_aujourd_hui": {
+        "name": "Collecte aujourd'hui : déchets",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_dechets_demain": {
+        "name": "Collecte demain : déchets",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_recyclage_aujourd_hui": {
+        "name": "Collecte aujourd'hui : recyclage",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_recyclage_demain": {
+        "name": "Collecte demain : recyclage",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_organiques_aujourd_hui": {
+        "name": "Collecte aujourd'hui : organiques",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_organiques_demain": {
+        "name": "Collecte demain : organiques",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_encombrants_aujourd_hui": {
+        "name": "Collecte aujourd'hui : encombrants",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_encombrants_demain": {
+        "name": "Collecte demain : encombrants",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_gazon_feuilles_aujourd_hui": {
+        "name": "Collecte aujourd'hui : gazon et feuilles",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_gazon_feuilles_demain": {
+        "name": "Collecte demain : gazon et feuilles",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "alerte_pres_de_chez_moi": {
+        "name": "Alerte près de chez moi",
+        "state_attributes": {
+          "titre": {
+            "name": "Titre"
+          },
+          "texte": {
+            "name": "Texte"
+          },
+          "alertes": {
+            "name": "Alertes"
+          },
+          "rayon_m": {
+            "name": "Rayon (m)"
+          },
+          "carte": {
+            "name": "Carte"
+          }
+        }
+      },
+      "ebullition_pres_de_chez_moi": {
+        "name": "Avis d'ébullition près de chez moi",
+        "state_attributes": {
+          "titre": {
+            "name": "Titre"
+          },
+          "texte": {
+            "name": "Texte"
+          },
+          "carte": {
+            "name": "Carte"
+          }
+        }
       }
     },
     "sensor": {
@@ -125,11 +275,336 @@
             "name": "Erreur"
           }
         }
+      },
+      "prochaine_collecte_dechets": {
+        "name": "Prochaine collecte : déchets, dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "secteur": {
+            "name": "Secteur"
+          }
+        }
+      },
+      "prochaine_collecte_recyclage": {
+        "name": "Prochaine collecte : recyclage, dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "secteur": {
+            "name": "Secteur"
+          }
+        }
+      },
+      "prochaine_collecte_organiques": {
+        "name": "Prochaine collecte : organiques, dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "secteur": {
+            "name": "Secteur"
+          }
+        }
+      },
+      "prochaine_collecte_encombrants": {
+        "name": "Prochaine collecte : encombrants, dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "secteur": {
+            "name": "Secteur"
+          }
+        }
+      },
+      "prochaine_collecte_gazon_feuilles": {
+        "name": "Prochaine collecte : gazon et feuilles, dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "secteur": {
+            "name": "Secteur"
+          }
+        }
+      },
+      "alertes_en_cours": {
+        "name": "Alertes en cours",
+        "state_attributes": {
+          "alertes": {
+            "name": "Alertes"
+          },
+          "pres_de_chez_moi": {
+            "name": "Près de chez moi"
+          },
+          "rayon_m": {
+            "name": "Rayon (m)"
+          },
+          "carte": {
+            "name": "Carte"
+          }
+        }
+      },
+      "derniere_alerte": {
+        "name": "Dernière alerte",
+        "state_attributes": {
+          "titre": {
+            "name": "Titre"
+          },
+          "texte": {
+            "name": "Texte"
+          },
+          "type": {
+            "name": "Type"
+          },
+          "debut": {
+            "name": "Début"
+          },
+          "fin": {
+            "name": "Fin"
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
+          "pres_de_chez_moi": {
+            "name": "Près de chez moi"
+          },
+          "carte": {
+            "name": "Carte"
+          }
+        }
+      },
+      "derniere_nouvelle": {
+        "name": "Dernière nouvelle",
+        "state_attributes": {
+          "texte": {
+            "name": "Texte"
+          },
+          "date": {
+            "name": "Date"
+          },
+          "lien": {
+            "name": "Lien"
+          }
+        }
+      },
+      "patinoire": {
+        "name": "Patinoire {nom}",
+        "state": {
+          "ouverte": "Ouverte",
+          "fermee": "Fermée",
+          "ouverte_passable": "Ouverte, passable"
+        },
+        "state_attributes": {
+          "glace": {
+            "name": "Glace"
+          },
+          "horaire_patin": {
+            "name": "Horaire patin"
+          },
+          "horaire_hockey": {
+            "name": "Horaire hockey"
+          },
+          "commentaires": {
+            "name": "Commentaires"
+          },
+          "adresse": {
+            "name": "Adresse"
+          },
+          "glaces": {
+            "name": "Glaces"
+          }
+        }
+      },
+      "derniere_lecture_calendrier": {
+        "name": "Dernière lecture (calendrier)"
+      },
+      "resultat_lecture_calendrier": {
+        "name": "Résultat de la dernière lecture (calendrier)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "derniere_lecture_alertes": {
+        "name": "Dernière lecture (alertes Info-Travaux)"
+      },
+      "resultat_lecture_alertes": {
+        "name": "Résultat de la dernière lecture (alertes Info-Travaux)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "derniere_lecture_nouvelles": {
+        "name": "Dernière lecture (nouvelles)"
+      },
+      "resultat_lecture_nouvelles": {
+        "name": "Résultat de la dernière lecture (nouvelles)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "derniere_lecture_patinoires": {
+        "name": "Dernière lecture (patinoires)"
+      },
+      "resultat_lecture_patinoires": {
+        "name": "Résultat de la dernière lecture (patinoires)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
       }
     },
     "button": {
       "lire_maintenant": {
         "name": "Lire maintenant"
+      }
+    },
+    "calendar": {
+      "calendrier_dechets": {
+        "name": "Collecte : déchets"
+      },
+      "calendrier_recyclage": {
+        "name": "Collecte : recyclage"
+      },
+      "calendrier_organiques": {
+        "name": "Collecte : organiques"
+      },
+      "calendrier_encombrants": {
+        "name": "Collecte : encombrants"
+      },
+      "calendrier_gazon_feuilles": {
+        "name": "Collecte : gazon et feuilles"
+      },
+      "calendrier_conseil": {
+        "name": "Séances du conseil"
+      },
+      "calendrier_activites": {
+        "name": "Activités de la Ville"
+      }
+    },
+    "event": {
+      "nouvelle_alerte": {
+        "name": "Nouvelle alerte",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "nouvelle_alerte": "Nouvelle alerte"
+            }
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "texte": {
+            "name": "Texte"
+          },
+          "type": {
+            "name": "Type"
+          },
+          "debut": {
+            "name": "Début"
+          },
+          "fin": {
+            "name": "Fin"
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
+          "pres_de_chez_moi": {
+            "name": "Près de chez moi"
+          }
+        }
       }
     }
   },
@@ -148,6 +623,35 @@
     "reponse_illisible": {
       "title": "Le site de la Ville a changé de format",
       "description": "Le site de la Ville de L'Assomption répond dans un format que l'intégration ne comprend pas. L'état du stationnement de nuit n'est pas fiable tant que ce n'est pas corrigé. Vérifiez s'il y a une mise à jour de l'intégration, ou ouvrez un billet sur GitHub avec les diagnostics."
+    },
+    "secteur_inconnu": {
+      "title": "Secteur de collecte inconnu",
+      "description": "Le secteur de collecte n'a pas pu être trouvé à partir de l'adresse de la maison. Les entités des déchets et des encombrants restent indisponibles tant que vous ne choisissez pas Est ou Ouest dans les options de l'intégration."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "secteur": "Secteur de collecte",
+          "rayon": "Rayon des alertes autour de la maison",
+          "patinoires": "Patinoires extérieures"
+        },
+        "data_description": {
+          "secteur": "Les déchets et les encombrants sont ramassés par secteur. Il est trouvé à partir de l'adresse de la maison quand c'est possible.",
+          "rayon": "Une alerte (coupure d'eau, avis d'ébullition, rue fermée) plus proche que ceci, en mètres, allume « Alerte près de chez moi ».",
+          "patinoires": "Ajoute un capteur par patinoire extérieure (ouverte ou fermée)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "secteur": {
+      "options": {
+        "est": "Est",
+        "ouest": "Ouest"
+      }
     }
   }
 }

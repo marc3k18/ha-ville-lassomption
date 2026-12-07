@@ -1,4 +1,4 @@
-"""Capteurs : stationnement de nuit, avis de la page d'accueil et diagnostic des lectures."""
+"""Capteurs : stationnement, avis, collectes, alertes, nouvelles, patinoires et diagnostic."""
 
 from __future__ import annotations
 
@@ -13,23 +13,35 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
 )
 from homeassistant.const import UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
-from .const import PARKING_PAGE_URL, RESULTS
-from .coordinator import VilleLAssomptionConfigEntry, VilleLAssomptionCoordinator
-from .entity import VilleLAssomptionDiagnosticEntity, VilleLAssomptionEntity
+from .city import COLLECTION_KINDS, RINK_CONDITIONS, french_date
+from .const import INFO_TRAVAUX_URL, NEWS_URL, PARKING_PAGE_URL, RESULTS, SOURCE_PARKING
+from .coordinator import (
+    AlertsCoordinator,
+    CalendarCoordinator,
+    NewsCoordinator,
+    RinksCoordinator,
+    SourceCoordinator,
+    VilleLAssomptionConfigEntry,
+    VilleLAssomptionCoordinator,
+)
+from .entity import KeptDataEntity, VilleLAssomptionDiagnosticEntity, VilleLAssomptionEntity
 from .parser import STATUS_ALLOWED, STATUS_FORBIDDEN
 
 PARALLEL_UPDATES = 0
 MAX_STATE_LENGTH = 255
+# Nombre maximal d'alertes gardées dans l'attribut de la liste.
+MAX_LISTED_ALERTS = 25
 
 
 @dataclass(frozen=True, kw_only=True)
 class DiagnosticSensorDescription(SensorEntityDescription):
     """Un capteur de diagnostic et la façon de lire sa valeur."""
 
-    value_fn: Callable[[VilleLAssomptionCoordinator], str | int | datetime | None]
+    value_fn: Callable[[SourceCoordinator[Any]], str | int | datetime | None]
 
 
 DIAGNOSTIC_SENSORS: tuple[DiagnosticSensorDescription, ...] = (
@@ -66,6 +78,8 @@ DIAGNOSTIC_SENSORS: tuple[DiagnosticSensorDescription, ...] = (
         value_fn=lambda c: c.last_reading.duration_ms if c.last_reading else None,
     ),
 )
+# Pour les autres sources : l'heure et le résultat (code HTTP, erreur et durée en attributs).
+SOURCE_DIAGNOSTIC_KEYS = ("derniere_lecture", "resultat_lecture")
 
 
 async def async_setup_entry(
@@ -74,10 +88,39 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Ajoute les capteurs."""
-    coordinator = entry.runtime_data
-    entities: list[SensorEntity] = [ParkingSensor(coordinator), NoticeSensor(coordinator)]
-    entities.extend(DiagnosticSensor(coordinator, description) for description in DIAGNOSTIC_SENSORS)
+    data = entry.runtime_data
+    entities: list[SensorEntity] = [
+        ParkingSensor(data.parking),
+        NoticeSensor(data.parking),
+        AlertCountSensor(data.alerts),
+        LatestAlertSensor(data.alerts),
+        LatestNewsSensor(data.news),
+    ]
+    entities.extend(DiagnosticSensor(data.parking, description) for description in DIAGNOSTIC_SENSORS)
+    entities.extend(CollectionDaysSensor(data.calendar, kind) for kind in COLLECTION_KINDS)
+    for source in data.sources:
+        if source.source != SOURCE_PARKING:
+            entities.extend(
+                DiagnosticSensor(source, description, source.source)
+                for description in DIAGNOSTIC_SENSORS
+                if description.key in SOURCE_DIAGNOSTIC_KEYS
+            )
     async_add_entities(entities)
+
+    rinks = data.rinks
+    if rinks is not None:
+        known: set[str] = set()
+
+        @callback
+        def _add_rinks() -> None:
+            """Ajoute les patinoires pas encore connues."""
+            new = [rink for rink in rinks.data or [] if rink.key not in known]
+            known.update(rink.key for rink in new)
+            if new:
+                async_add_entities(RinkSensor(rinks, rink.key, rink.name) for rink in new)
+
+        _add_rinks()
+        entry.async_on_unload(rinks.async_add_listener(_add_rinks))
 
 
 def parking_attributes(coordinator: VilleLAssomptionCoordinator) -> dict[str, Any]:
@@ -93,7 +136,7 @@ def parking_attributes(coordinator: VilleLAssomptionCoordinator) -> dict[str, An
     }
 
 
-class ParkingSensor(VilleLAssomptionEntity, SensorEntity):
+class ParkingSensor(VilleLAssomptionEntity[VilleLAssomptionCoordinator], SensorEntity):
     """Stationnement de nuit dans la rue : permis ou interdit."""
 
     _attr_device_class = SensorDeviceClass.ENUM
@@ -114,7 +157,7 @@ class ParkingSensor(VilleLAssomptionEntity, SensorEntity):
         return parking_attributes(self.coordinator)
 
 
-class NoticeSensor(VilleLAssomptionEntity, SensorEntity):
+class NoticeSensor(VilleLAssomptionEntity[VilleLAssomptionCoordinator], SensorEntity):
     """L'avis du pop-up de la page d'accueil, peu importe le sujet."""
 
     def __init__(self, coordinator: VilleLAssomptionCoordinator) -> None:
@@ -140,17 +183,170 @@ class NoticeSensor(VilleLAssomptionEntity, SensorEntity):
         }
 
 
-class DiagnosticSensor(VilleLAssomptionDiagnosticEntity, SensorEntity):
-    """Un détail de la dernière lecture du site."""
+class CollectionDaysSensor(KeptDataEntity[CalendarCoordinator], SensorEntity):
+    """Nombre de jours avant la prochaine collecte d'un type (0 : aujourd'hui)."""
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: CalendarCoordinator, kind: str) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, f"prochaine_collecte_{kind}")
+        self.kind = kind
+
+    @property
+    def available(self) -> bool:
+        """Disponible quand le calendrier est lu et le secteur connu."""
+        return self.coordinator.has_data_for(self.kind)
+
+    @property
+    def native_value(self) -> int | None:
+        """Jours avant la prochaine collecte, ou None si aucune n'est publiée."""
+        today = dt_util.now().date()
+        event = self.coordinator.next_event(self.kind, today)
+        return (event.day - today).days if event else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """La date et le titre de la prochaine collecte."""
+        event = self.coordinator.next_event(self.kind, dt_util.now().date())
+        return {
+            "date": event.day.isoformat() if event else None,
+            "jour": french_date(event.day) if event else None,
+            "titre": event.title if event else None,
+            "secteur": self.coordinator.sector,
+        }
+
+
+class AlertCountSensor(VilleLAssomptionEntity[AlertsCoordinator], SensorEntity):
+    """Nombre d'alertes Info-Travaux en cours, avec la liste en attribut."""
+
+    _unrecorded_attributes = frozenset({"alertes"})
+
+    def __init__(self, coordinator: AlertsCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "alertes_en_cours")
+
+    @property
+    def native_value(self) -> int:
+        """Nombre d'alertes en cours."""
+        return len(self.coordinator.active())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """La liste des alertes en cours."""
+        radius = self.coordinator.radius
+        return {
+            "alertes": [alert.as_dict(radius) for alert in self.coordinator.active()[:MAX_LISTED_ALERTS]],
+            "pres_de_chez_moi": len(self.coordinator.near()),
+            "rayon_m": radius,
+            "carte": INFO_TRAVAUX_URL,
+        }
+
+
+class LatestAlertSensor(VilleLAssomptionEntity[AlertsCoordinator], SensorEntity):
+    """La plus récente alerte en cours : le titre en état, le texte complet en attribut."""
+
+    def __init__(self, coordinator: AlertsCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "derniere_alerte")
+
+    @property
+    def native_value(self) -> str | None:
+        """Titre de l'alerte, ou None s'il n'y en a aucune."""
+        active = self.coordinator.active()
+        return active[0].title[:MAX_STATE_LENGTH] if active else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Le détail de l'alerte."""
+        active = self.coordinator.active()
+        if not active:
+            return {"texte": None, "carte": INFO_TRAVAUX_URL}
+        return {**active[0].as_dict(self.coordinator.radius), "carte": INFO_TRAVAUX_URL}
+
+
+class LatestNewsSensor(KeptDataEntity[NewsCoordinator], SensorEntity):
+    """La dernière nouvelle : le titre en état, le texte complet en attribut."""
+
+    def __init__(self, coordinator: NewsCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "derniere_nouvelle")
+
+    @property
+    def native_value(self) -> str | None:
+        """Titre de la nouvelle."""
+        return self.coordinator.data.title[:MAX_STATE_LENGTH] if self.coordinator.data else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Le texte, la date et le lien."""
+        item = self.coordinator.data
+        if item is None:
+            return {}
+        return {
+            "texte": item.text,
+            "date": item.published.isoformat() if item.published else None,
+            "lien": item.url or NEWS_URL,
+        }
+
+
+class RinkSensor(VilleLAssomptionEntity[RinksCoordinator], SensorEntity):
+    """Une patinoire extérieure : ouverte ou fermée."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = RINK_CONDITIONS
+
+    def __init__(self, coordinator: RinksCoordinator, key: str, name: str) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, f"patinoire_{key}", "patinoire")
+        self.key = key
+        self._attr_translation_placeholders = {"nom": name}
+
+    @property
+    def available(self) -> bool:
+        """Disponible tant que la patinoire est sur la carte."""
+        return super().available and self.coordinator.rink(self.key) is not None
+
+    @property
+    def native_value(self) -> str | None:
+        """État de la patinoire."""
+        rink = self.coordinator.rink(self.key)
+        return rink.condition if rink else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Glace, horaires et adresse."""
+        rink = self.coordinator.rink(self.key)
+        if rink is None:
+            return {}
+        return {
+            "glace": rink.ice,
+            "horaire_patin": rink.skating_hours,
+            "horaire_hockey": rink.hockey_hours,
+            "commentaires": rink.comments,
+            "adresse": rink.address,
+            "glaces": rink.sheets,
+        }
+
+
+class DiagnosticSensor(VilleLAssomptionDiagnosticEntity[SourceCoordinator[Any]], SensorEntity):
+    """Un détail de la dernière lecture d'une source."""
 
     entity_description: DiagnosticSensorDescription
 
     def __init__(
-        self, coordinator: VilleLAssomptionCoordinator, description: DiagnosticSensorDescription
+        self,
+        coordinator: SourceCoordinator[Any],
+        description: DiagnosticSensorDescription,
+        source: str | None = None,
     ) -> None:
-        """Prépare le capteur."""
-        super().__init__(coordinator, description.key)
+        """Prépare le capteur. Sans source, c'est la lecture de l'avis (stationnement)."""
+        key = f"{description.key}_{source}" if source else description.key
+        super().__init__(coordinator, key)
         self.entity_description = description
+        self._source = source
 
     @property
     def native_value(self) -> str | int | datetime | None:
@@ -163,4 +359,8 @@ class DiagnosticSensor(VilleLAssomptionDiagnosticEntity, SensorEntity):
         if self.entity_description.key != "resultat_lecture":
             return None
         reading = self.coordinator.last_reading
-        return {"erreur": reading.error if reading else None}
+        attributes: dict[str, Any] = {"erreur": reading.error if reading else None}
+        if self._source:
+            attributes["code_http"] = reading.http_status if reading else None
+            attributes["duree_ms"] = reading.duration_ms if reading else None
+        return attributes

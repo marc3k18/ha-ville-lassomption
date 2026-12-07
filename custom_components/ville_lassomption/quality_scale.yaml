@@ -36,12 +36,8 @@ rules:
     status: exempt
     comment: L'intégration n'ajoute aucune action.
   config-entry-unloading: done
-  docs-configuration-parameters:
-    status: exempt
-    comment: Aucune option.
-  docs-installation-parameters:
-    status: exempt
-    comment: Aucun champ à remplir à l'installation.
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
   entity-unavailable: done
   integration-owner: done
   log-when-unavailable: done
@@ -80,7 +76,7 @@ rules:
   icon-translations: done
   reconfiguration-flow:
     status: exempt
-    comment: Rien à configurer.
+    comment: Aucune donnée de connexion. Le secteur, le rayon et les patinoires se changent dans les options.
   repair-issues: done
   stale-devices:
     status: exempt

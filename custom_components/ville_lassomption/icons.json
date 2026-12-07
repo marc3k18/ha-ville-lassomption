@@ -12,6 +12,48 @@
         "state": {
           "off": "mdi:web-off"
         }
+      },
+      "collecte_dechets_aujourd_hui": {
+        "default": "mdi:trash-can"
+      },
+      "collecte_dechets_demain": {
+        "default": "mdi:trash-can"
+      },
+      "collecte_recyclage_aujourd_hui": {
+        "default": "mdi:recycle"
+      },
+      "collecte_recyclage_demain": {
+        "default": "mdi:recycle"
+      },
+      "collecte_organiques_aujourd_hui": {
+        "default": "mdi:compost"
+      },
+      "collecte_organiques_demain": {
+        "default": "mdi:compost"
+      },
+      "collecte_encombrants_aujourd_hui": {
+        "default": "mdi:sofa"
+      },
+      "collecte_encombrants_demain": {
+        "default": "mdi:sofa"
+      },
+      "collecte_gazon_feuilles_aujourd_hui": {
+        "default": "mdi:leaf"
+      },
+      "collecte_gazon_feuilles_demain": {
+        "default": "mdi:leaf"
+      },
+      "alerte_pres_de_chez_moi": {
+        "default": "mdi:map-marker-check-outline",
+        "state": {
+          "on": "mdi:map-marker-alert"
+        }
+      },
+      "ebullition_pres_de_chez_moi": {
+        "default": "mdi:water-check-outline",
+        "state": {
+          "on": "mdi:water-alert"
+        }
       }
     },
     "sensor": {
@@ -49,11 +91,121 @@
       },
       "duree_lecture": {
         "default": "mdi:timer-outline"
+      },
+      "prochaine_collecte_dechets": {
+        "default": "mdi:trash-can"
+      },
+      "prochaine_collecte_recyclage": {
+        "default": "mdi:recycle"
+      },
+      "prochaine_collecte_organiques": {
+        "default": "mdi:compost"
+      },
+      "prochaine_collecte_encombrants": {
+        "default": "mdi:sofa"
+      },
+      "prochaine_collecte_gazon_feuilles": {
+        "default": "mdi:leaf"
+      },
+      "alertes_en_cours": {
+        "default": "mdi:alert-outline"
+      },
+      "derniere_alerte": {
+        "default": "mdi:sign-caution"
+      },
+      "derniere_nouvelle": {
+        "default": "mdi:newspaper-variant-outline"
+      },
+      "patinoire": {
+        "default": "mdi:skate",
+        "state": {
+          "fermee": "mdi:skate-off"
+        }
+      },
+      "derniere_lecture_calendrier": {
+        "default": "mdi:clock-check-outline"
+      },
+      "resultat_lecture_calendrier": {
+        "default": "mdi:information-outline",
+        "state": {
+          "ok": "mdi:check-circle",
+          "aucun_avis": "mdi:check-circle-outline",
+          "injoignable": "mdi:web-off",
+          "erreur_http": "mdi:alert-circle",
+          "reponse_illisible": "mdi:file-question"
+        }
+      },
+      "derniere_lecture_alertes": {
+        "default": "mdi:clock-check-outline"
+      },
+      "resultat_lecture_alertes": {
+        "default": "mdi:information-outline",
+        "state": {
+          "ok": "mdi:check-circle",
+          "aucun_avis": "mdi:check-circle-outline",
+          "injoignable": "mdi:web-off",
+          "erreur_http": "mdi:alert-circle",
+          "reponse_illisible": "mdi:file-question"
+        }
+      },
+      "derniere_lecture_nouvelles": {
+        "default": "mdi:clock-check-outline"
+      },
+      "resultat_lecture_nouvelles": {
+        "default": "mdi:information-outline",
+        "state": {
+          "ok": "mdi:check-circle",
+          "aucun_avis": "mdi:check-circle-outline",
+          "injoignable": "mdi:web-off",
+          "erreur_http": "mdi:alert-circle",
+          "reponse_illisible": "mdi:file-question"
+        }
+      },
+      "derniere_lecture_patinoires": {
+        "default": "mdi:clock-check-outline"
+      },
+      "resultat_lecture_patinoires": {
+        "default": "mdi:information-outline",
+        "state": {
+          "ok": "mdi:check-circle",
+          "aucun_avis": "mdi:check-circle-outline",
+          "injoignable": "mdi:web-off",
+          "erreur_http": "mdi:alert-circle",
+          "reponse_illisible": "mdi:file-question"
+        }
       }
     },
     "button": {
       "lire_maintenant": {
         "default": "mdi:refresh"
+      }
+    },
+    "calendar": {
+      "calendrier_dechets": {
+        "default": "mdi:trash-can"
+      },
+      "calendrier_recyclage": {
+        "default": "mdi:recycle"
+      },
+      "calendrier_organiques": {
+        "default": "mdi:compost"
+      },
+      "calendrier_encombrants": {
+        "default": "mdi:sofa"
+      },
+      "calendrier_gazon_feuilles": {
+        "default": "mdi:leaf"
+      },
+      "calendrier_conseil": {
+        "default": "mdi:gavel"
+      },
+      "calendrier_activites": {
+        "default": "mdi:calendar-star"
+      }
+    },
+    "event": {
+      "nouvelle_alerte": {
+        "default": "mdi:bell-alert-outline"
       }
     }
   }
