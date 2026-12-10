@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCTq9pUFk55QBC-NPdnpPdxQ"/>
+ <id>yt:channel:Tq9pUFk55QBC-NPdnpPdxQ</id>
+ <yt:channelId>Tq9pUFk55QBC-NPdnpPdxQ</yt:channelId>
+ <title>Ville de L'Assomption</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCTq9pUFk55QBC-NPdnpPdxQ"/>
+ <author>
+  <name>Ville de L'Assomption</name>
+  <uri>https://www.youtube.com/channel/UCTq9pUFk55QBC-NPdnpPdxQ</uri>
+ </author>
+ <published>2015-12-09T18:18:07+00:00</published>
+ <entry>
+  <id>yt:video:OsOS3SIiRtU</id>
+  <yt:videoId>OsOS3SIiRtU</yt:videoId>
+  <yt:channelId>UCTq9pUFk55QBC-NPdnpPdxQ</yt:channelId>
+  <title>Séance ordinaire du conseil municipal - 8 décembre 2026</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=OsOS3SIiRtU"/>
+  <author>
+   <name>Ville de L'Assomption</name>
+   <uri>https://www.youtube.com/channel/UCTq9pUFk55QBC-NPdnpPdxQ</uri>
+  </author>
+  <published>2026-12-09T15:15:04+00:00</published>
+  <updated>2026-12-09T16:16:45+00:00</updated>
+  
+ </entry>
+<entry>
+  <id>yt:video:p2RDIMGDUOs</id>
+  <yt:videoId>p2RDIMGDUOs</yt:videoId>
+  <yt:channelId>UCTq9pUFk55QBC-NPdnpPdxQ</yt:channelId>
+  <title>Séance extraordinaire du conseil municipal - 8 décembre 2026</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=p2RDIMGDUOs"/>
+  <author>
+   <name>Ville de L'Assomption</name>
+   <uri>https://www.youtube.com/channel/UCTq9pUFk55QBC-NPdnpPdxQ</uri>
+  </author>
+  <published>2026-12-09T14:59:37+00:00</published>
+  <updated>2026-12-09T15:10:13+00:00</updated>
+  
+ </entry>
+<entry>
+  <id>yt:video:oIwslhB9qOE</id>
+  <yt:videoId>oIwslhB9qOE</yt:videoId>
+  <yt:channelId>UCTq9pUFk55QBC-NPdnpPdxQ</yt:channelId>
+  <title>Séance ordinaire du conseil municipal - 10 novembre 2026</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=oIwslhB9qOE"/>
+  <author>
+   <name>Ville de L'Assomption</name>
+   <uri>https://www.youtube.com/channel/UCTq9pUFk55QBC-NPdnpPdxQ</uri>
+  </author>
+  <published>2026-11-18T16:41:29+00:00</published>
+  <updated>2026-11-24T00:19:20+00:00</updated>
+  
+ </entry>
+<entry>
+  <id>yt:video:UFxo3P2Jr20</id>
+  <yt:videoId>UFxo3P2Jr20</yt:videoId>
+  <yt:channelId>UCTq9pUFk55QBC-NPdnpPdxQ</yt:channelId>
+  <title>Capsule Cuisson - Service de sécurité incendie L'Assomption</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=UFxo3P2Jr20"/>
+  <author>
+   <name>Ville de L'Assomption</name>
+   <uri>https://www.youtube.com/channel/UCTq9pUFk55QBC-NPdnpPdxQ</uri>
+  </author>
+  <published>2026-09-03T17:25:43+00:00</published>
+  <updated>2026-11-30T09:19:57+00:00</updated>
+  
+ </entry>
+</feed>

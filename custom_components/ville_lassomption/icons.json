@@ -78,6 +78,9 @@
         "state": {
           "off": "mdi:store-off"
         }
+      },
+      "zone_inondable": {
+        "default": "mdi:home-flood"
       }
     },
     "sensor": {
@@ -286,6 +289,24 @@
       },
       "arrosage_prochaine_periode": {
         "default": "mdi:sprinkler-variant"
+      },
+      "stationnement_permis_proche": {
+        "default": "mdi:parking"
+      },
+      "priorite_deneigement": {
+        "default": "mdi:snowflake-alert"
+      },
+      "district": {
+        "default": "mdi:account-tie"
+      },
+      "valeur_role": {
+        "default": "mdi:home-currency-usd"
+      },
+      "derniere_seance_video": {
+        "default": "mdi:video-outline"
+      },
+      "dernier_ordre_du_jour": {
+        "default": "mdi:file-document-outline"
       }
     },
     "button": {

@@ -13,15 +13,19 @@ Les données publiques de la Ville de L'Assomption (Québec) dans Home Assistant
 - le **stationnement de nuit dans la rue**, permis ou interdit, selon l'avis publié chaque jour;
 - les **collectes** (déchets, recyclage, organiques, encombrants, gazon et feuilles) de votre secteur,
   en calendriers et en capteurs « prochaine collecte dans X jours »;
-- les **séances du conseil**, les **activités** de la Ville et un calendrier par catégorie (sport et
-  loisirs, culturel, cour municipale, autres);
+- le **stationnement permis la nuit l'hiver** le plus proche de la maison (terrains de la Ville);
+- les **séances du conseil** (avec la dernière séance en vidéo et le dernier ordre du jour), les
+  **activités** de la Ville et un calendrier par catégorie (sport et loisirs, culturel, cour
+  municipale, autres);
 - les **alertes Info-Travaux** (bris d'aqueduc, avis d'ébullition, travaux, rues fermées), avec une
   alerte « près de chez moi »;
 - la **dernière nouvelle** et le dernier **avis public** publiés par la Ville;
 - les **ventes-débarras**, la **collecte des sapins** et la **distribution de compost**;
 - les échéances des **taxes municipales**, avec un plan d'automatisation prêt à importer pour le rappel;
 - un **résumé du jour**, prêt pour une notification ou une annonce vocale;
-- en option : les **patinoires extérieures**, la **plage du parc Léo-Jacques**, les calendriers de la
+- en option : **Ma propriété** (priorité de déneigement de la rue, district électoral et son élu,
+  zone inondable, valeur au rôle d'évaluation), les **patinoires extérieures** (avec celle de l'étang
+  du parc écologique), la **plage du parc Léo-Jacques**, les calendriers de la
   **bibliothèque**, l'**arrosage des pelouses** au boyau et par gicleurs (permis maintenant ou non), les heures de
   l'**écoparc** de la MRC, les échéances de la **taxe scolaire** (Centre de services scolaire des
   Affluents), et des rappels pour la **licence de chien** et la **lecture du compteur d'eau**.
@@ -63,15 +67,15 @@ Chaque groupe a son propre appareil, rattaché à l'appareil **Ville de L'Assomp
 | Appareil | Contenu |
 | --- | --- |
 | Ville de L'Assomption | Le **Résumé du jour**, le diagnostic, le bouton **Lire maintenant** et le capteur **Groupes activés**. |
-| Stationnement de nuit | Permis cette nuit, État, Avis de la page d'accueil. |
+| Stationnement de nuit | Permis cette nuit, État, Avis de la page d'accueil, Stationnement permis le plus proche. |
 | Collecte : déchets, recyclage, organiques, encombrants, gazon et feuilles | Un appareil par type : son calendrier, Aujourd'hui, Demain, Jours avant la prochaine. |
 | Alertes Info-Travaux | Les alertes et l'événement Nouvelle alerte. |
-| Calendriers de la Ville | Séances du conseil, activités et un calendrier par catégorie. |
+| Calendriers de la Ville | Séances du conseil, activités, un calendrier par catégorie, Dernière séance en vidéo, Dernier ordre du jour. |
 | Nouvelles de la Ville | Dernière nouvelle. |
 | Avis publics | Dernier avis public. |
 | Événements saisonniers | Ventes-débarras, collecte des sapins, distribution de compost : calendrier, Aujourd'hui, Jours avant le prochain. |
 | Taxes municipales | Le calendrier et Jours avant le prochain versement. |
-| Taxe scolaire, Bibliothèque, Arrosage au boyau, Arrosage par gicleurs, Écoparc, Compteur d'eau, Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
+| Ma propriété, Taxe scolaire, Bibliothèque, Arrosage au boyau, Arrosage par gicleurs, Écoparc, Compteur d'eau, Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
 
 Le nom d'une entité commence par le nom de son appareil : « Collecte : recyclage Demain ». Une
 installation existante garde ses entity_id; seuls les noms affichés changent.
@@ -83,6 +87,7 @@ installation existante garde ses entity_id; seuls les noms affichés changent.
 | `binary_sensor` Permis cette nuit | Allumé quand le stationnement est permis cette nuit. |
 | `sensor` État | `permis` ou `interdit`. Attributs : **Pourquoi** (la raison en une phrase), source, nuit, nuit de l'avis, texte de l'avis, page de la Ville. |
 | `sensor` Avis de la page d'accueil | Le titre de l'avis affiché sur la page d'accueil, peu importe le sujet (stationnement, eau, etc.). |
+| `sensor` Stationnement permis le plus proche | Le terrain de la Ville le plus proche de la maison où le stationnement de nuit est permis l'hiver (de 22 h à 6 h). Attributs : adresse, places, heures, distance, la liste de tous les terrains et la [carte de la Ville](https://lassomption.maps.arcgis.com/apps/instant/basic/index.html?appid=2fdbf9ca7c794e378a5cdcc64975b601). |
 
 ### Collectes
 
@@ -105,6 +110,8 @@ les mêmes pour toute la ville.
 | `calendar` Séances du conseil | Les séances du conseil municipal. |
 | `calendar` Activités de la Ville | Les autres événements du calendrier de la Ville (sauf les collectes). |
 | `calendar` Sport et loisirs, Culturel, Cour municipale, Autres événements | Un calendrier par catégorie du [calendrier de la Ville](https://www.ville.lassomption.qc.ca/calendrier/), pour le mois en cours et les deux suivants. |
+| `sensor` Dernière séance en vidéo | Le titre de la plus récente vidéo d'une séance du conseil sur la [chaîne YouTube de la Ville](https://www.youtube.com/channel/UCTq9pUFk55QBC-NPdnpPdxQ). Attributs : la date et le lien. |
+| `sensor` Dernier ordre du jour | La séance du plus récent ordre du jour publié (ex. « Séance ordinaire du 8 décembre 2026 »). Attributs : la date, le lien du PDF, les autres ordres du jour du même jour (séance extraordinaire, budget) et la [page des séances](https://www.ville.lassomption.qc.ca/seances-conseil/). |
 | `sensor` Dernière nouvelle | Appareil Nouvelles de la Ville. Le titre de la dernière nouvelle. Attributs : le texte au complet, la date et le lien. |
 
 ### Événements saisonniers
@@ -203,7 +210,25 @@ Pour les deux taxes, créer deux automatisations à partir du même plan.
 ### Patinoires (option)
 
 Quand l'option est activée, un capteur par patinoire extérieure : ouverte, fermée ou ouverte
-(glace passable). Attributs : état de la glace, horaires, commentaires, adresse.
+(glace passable). Attributs : état de la glace, horaires, commentaires, adresse. La patinoire de
+l'**étang du parc écologique** en fait partie : son horaire de patin libre est en attribut et son
+coût dans les commentaires.
+
+### Ma propriété (option)
+
+Ce que les cartes publiques de la Ville disent de la maison, trouvé à partir de son emplacement
+(**Paramètres > Système > Général**). Lu une fois par semaine. L'option est désactivée par défaut.
+
+| Entité | Description |
+| --- | --- |
+| `sensor` Priorité de déneigement | 1, 2 ou 3 : l'ordre de passage des déneigeuses dans la rue de la maison (1 en premier). Attributs : la rue trouvée, sa distance et la carte. |
+| `sensor` District électoral | Le nom du district. Attributs : numéro, conseiller ou conseillère, son courriel et son téléphone publics, la page de la Ville. |
+| `binary_sensor` Zone inondable | Allumé quand l'adresse de la maison est sur la liste des propriétés en zone inondable de la Ville. Attributs : catégorie de risque, adresse, carte. |
+| `sensor` Valeur au rôle d'évaluation | La valeur de l'immeuble au rôle en vigueur, en $. Attributs : adresse, terrain, bâtiment, valeur au rôle précédent, variation en %, carte. |
+
+L'adresse de la maison est trouvée au rôle d'évaluation, à partir du lot où se trouve son
+emplacement. Le nom du propriétaire n'est jamais demandé à la carte. Si l'emplacement n'est pas sur
+un lot (au milieu de la rue, par exemple), la zone inondable reste indisponible et la valeur vide.
 
 ### Plage du parc Léo-Jacques (option)
 
@@ -310,8 +335,8 @@ HTTP, etc.) viennent avec le groupe Stationnement de nuit.
 | `sensor` Résultat de la dernière lecture | OK avis trouvé, OK aucun avis, site injoignable, erreur HTTP, réponse illisible ou copie locale (le site n'a pas répondu). Attribut : le message d'erreur. |
 | `sensor` Code HTTP | Le code HTTP de la dernière réponse (200 quand tout va bien). |
 | `sensor` Durée de la lecture | En millisecondes. Désactivé par défaut. |
-| `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles, avis publics, patinoires et taxes. Attributs du résultat : erreur, code HTTP, durée. |
-| `sensor` Dernière lecture et Résultat de la lecture, pour la plage, les calendriers par catégorie, l'écoparc et la taxe scolaire | Quand le groupe est activé. |
+| `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles, avis publics, patinoires, taxes, stationnements permis l'hiver et séances du conseil. Attributs du résultat : erreur, code HTTP, durée. |
+| `sensor` Dernière lecture et Résultat de la lecture, pour la plage, les calendriers par catégorie, l'écoparc, la taxe scolaire et ma propriété | Quand le groupe est activé. |
 | `sensor` Groupes activés | Le nombre de groupes activés. Attributs : chaque groupe, activé ou non. |
 | `button` Lire maintenant | Relit toutes les sources sans attendre. |
 
@@ -333,6 +358,9 @@ contiennent aussi la réponse brute du site et le détail de chaque source.
 | Calendriers par catégorie (Ville et bibliothèque) | Aux 12 heures. |
 | Écoparc | Une fois par jour. |
 | Taxe scolaire | Une fois par jour. |
+| Stationnements permis l'hiver | Une fois par jour. |
+| Séances du conseil (vidéo et ordre du jour) | Aux 6 heures. |
+| Ma propriété | Une fois par semaine. |
 
 À minuit et à 6 h, l'état du stationnement est recalculé à la seconde près. Si une source ne répond
 pas, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
@@ -359,14 +387,15 @@ Options (**Paramètres > Appareils et services > Ville de L'Assomption > Configu
 
 | Option | Par défaut | Description |
 | --- | --- | --- |
-| Stationnement de nuit | Activé | Stationnement, avis de la page d'accueil et leur diagnostic. |
+| Stationnement de nuit | Activé | Stationnement, avis de la page d'accueil, stationnement permis le plus proche et leur diagnostic. |
 | Collectes | Activé | Calendriers et capteurs des collectes. |
 | Alertes Info-Travaux | Activé | Alertes, alerte près de chez moi et événement Nouvelle alerte. |
-| Calendriers de la Ville | Activé | Séances du conseil, activités et calendriers par catégorie. |
+| Calendriers de la Ville | Activé | Séances du conseil, activités, calendriers par catégorie, dernière séance en vidéo et dernier ordre du jour. |
 | Dernière nouvelle | Activé | Le capteur Dernière nouvelle. |
 | Avis publics | Activé | Le capteur Dernier avis public. |
 | Événements saisonniers | Activé | Ventes-débarras, collecte des sapins et distribution de compost. |
-| Patinoires extérieures | Désactivé | Un capteur par patinoire. |
+| Patinoires extérieures | Désactivé | Un capteur par patinoire, avec celle de l'étang du parc écologique. |
+| Ma propriété | Désactivé | Priorité de déneigement, district électoral, zone inondable et valeur au rôle d'évaluation. |
 | Taxes municipales | Activé | Le calendrier et le capteur des taxes. |
 | Taxe scolaire | Désactivé | Le calendrier et le capteur de la taxe scolaire (Centre de services scolaire des Affluents). |
 | Rappels de la licence pour chien | Désactivé | Le calendrier Licence pour chien. |
@@ -397,6 +426,8 @@ alerte apparaît dans **Paramètres > Réparations** : choisir le secteur dans l
 - Recevoir le résumé du jour chaque matin, ou l'entendre sur un haut-parleur.
 - Démarrer l'arrosage automatique seulement pendant une période permise.
 - Savoir si l'écoparc est ouvert avant de charger la remorque.
+- Savoir où garer la deuxième voiture un soir d'interdiction.
+- Être averti quand l'ordre du jour de la prochaine séance du conseil est publié.
 
 ## Installation
 
@@ -526,6 +557,13 @@ actions:
 - La carte Info-Travaux efface les fiches terminées : une alerte finie disparaît de la liste.
 - La distance d'une alerte est mesurée jusqu'au point de la fiche; la zone touchée, quand la Ville
   la dessine, compte aussi.
+- La priorité de déneigement est celle de la rue de l'adresse au rôle quand elle passe à moins de
+  150 m, sinon celle de la rue la plus proche. Une maison au coin de deux rues peut tomber sur l'autre.
+- La liste des zones inondables est cherchée par numéro civique et nom de rue, en texte : une adresse
+  écrite autrement par la Ville n'est pas trouvée. La carte de la Ville a toujours raison.
+- La valeur au rôle est celle de la carte publiée par la Ville (rôle 2025-2026-2027). Pour un condo,
+  c'est la première unité du lot.
+- La vidéo d'une séance paraît sur YouTube le lendemain, en général.
 
 ## Dépannage
 

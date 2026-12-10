@@ -24,10 +24,13 @@ from .city import (
     Alert,
     Beach,
     CityEvent,
+    Council,
     EcoparcHours,
     NewsItem,
+    Property,
     PublicNotice,
     Rink,
+    WinterLot,
     in_watering_season,
     merge_tax_events,
     next_watering_period,
@@ -44,6 +47,7 @@ from .const import (
     CALENDAR_INTERVAL,
     CATEGORIES_INTERVAL,
     CONF_RADIUS,
+    COUNCIL_INTERVAL,
     DEFAULT_RADIUS,
     DOMAIN,
     ECOPARC_INTERVAL,
@@ -51,6 +55,7 @@ from .const import (
     ISSUE_BAD_ANSWER,
     ISSUE_STALE_CACHE,
     NEWS_INTERVAL,
+    PROPERTY_INTERVAL,
     PUBLIC_NOTICES_INTERVAL,
     RESULT_BAD_ANSWER,
     RESULT_CACHE,
@@ -60,15 +65,19 @@ from .const import (
     SOURCE_BEACH,
     SOURCE_CALENDAR,
     SOURCE_CATEGORIES,
+    SOURCE_COUNCIL,
     SOURCE_ECOPARC,
     SOURCE_NEWS,
     SOURCE_PARKING,
+    SOURCE_PROPERTY,
     SOURCE_PUBLIC_NOTICES,
     SOURCE_RINKS,
     SOURCE_SCHOOL_TAX,
     SOURCE_TAXES,
+    SOURCE_WINTER_LOTS,
     TAXES_INTERVAL,
     UPDATE_INTERVAL,
+    WINTER_LOTS_INTERVAL,
 )
 from .parser import Notice, ParkingState, parking_state
 
@@ -475,6 +484,58 @@ class RinksCoordinator(SourceCoordinator[list[Rink]]):
         return next((rink for rink in self.data or [] if rink.key == key), None)
 
 
+class WinterLotsCoordinator(SourceCoordinator[list[WinterLot]]):
+    """Lit les stationnements permis la nuit l'hiver une fois par jour."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_WINTER_LOTS, WINTER_LOTS_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[list[WinterLot], Reading]:
+        """Va chercher les stationnements, triés à partir de la maison."""
+        home = (self.hass.config.latitude, self.hass.config.longitude)
+        return await self.client.async_read_winter_lots(home)
+
+
+class PropertyCoordinator(SourceCoordinator[Property]):
+    """Lit une fois par semaine ce que les cartes de la Ville disent de la maison."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_PROPERTY, PROPERTY_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[Property, Reading]:
+        """Va chercher le rôle, le district, la rue et la zone inondable de la maison."""
+        return await self.client.async_read_property(self.hass.config.latitude, self.hass.config.longitude)
+
+
+class CouncilCoordinator(SourceCoordinator[Council]):
+    """Lit la dernière vidéo d'une séance du conseil et les ordres du jour aux 6 heures."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, SOURCE_COUNCIL, COUNCIL_INTERVAL)
+
+    async def _async_fetch(self) -> tuple[Council, Reading]:
+        """Va chercher les vidéos et les ordres du jour."""
+        return await self.client.async_read_council()
+
+
 # Une nouvelle de plus de deux semaines ne compte plus pour une interdiction d'arrosage.
 WATERING_NEWS_DAYS = 14
 
@@ -570,6 +631,9 @@ class VilleLAssomptionData:
     ecoparc: EcoparcCoordinator | None = None
     public_notices: PublicNoticesCoordinator | None = None
     school_tax: SchoolTaxCoordinator | None = None
+    winter_lots: WinterLotsCoordinator | None = None
+    my_property: PropertyCoordinator | None = None
+    council: CouncilCoordinator | None = None
     # Une règle par système d'arrosage (boyau, gicleurs).
     watering: dict[str, WateringRule] | None = None
     # L'appareil technique, parent des appareils des groupes.
@@ -595,5 +659,8 @@ class VilleLAssomptionData:
             self.ecoparc,
             self.public_notices,
             self.school_tax,
+            self.winter_lots,
+            self.my_property,
+            self.council,
         ]
         return [source for source in found if source is not None]

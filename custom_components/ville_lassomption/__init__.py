@@ -26,6 +26,7 @@ from .const import (
     CONF_LIBRARY,
     CONF_NEWS,
     CONF_PARKING,
+    CONF_PROPERTY,
     CONF_PUBLIC_NOTICES,
     CONF_RINKS,
     CONF_SCHOOL_TAX,
@@ -46,8 +47,10 @@ from .coordinator import (
     BeachCoordinator,
     CalendarCoordinator,
     CategoriesCoordinator,
+    CouncilCoordinator,
     EcoparcCoordinator,
     NewsCoordinator,
+    PropertyCoordinator,
     PublicNoticesCoordinator,
     RinksCoordinator,
     SchoolTaxCoordinator,
@@ -56,6 +59,7 @@ from .coordinator import (
     VilleLAssomptionCoordinator,
     VilleLAssomptionData,
     WateringRule,
+    WinterLotsCoordinator,
     enabled_groups,
 )
 from .entity import main_device_fields
@@ -183,6 +187,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
         categories=(
             CategoriesCoordinator(hass, entry, client, keys) if (keys := _category_keys(groups)) else None
         ),
+        winter_lots=WinterLotsCoordinator(hass, entry, client) if CONF_PARKING in groups else None,
+        my_property=PropertyCoordinator(hass, entry, client) if CONF_PROPERTY in groups else None,
+        council=CouncilCoordinator(hass, entry, client) if CONF_CITY_CALENDARS in groups else None,
         groups=groups,
     )
     if CONF_WATERING in groups:

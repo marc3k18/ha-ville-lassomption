@@ -1,6 +1,7 @@
 """Tests de la logique pure : calendrier, nouvelles, alertes et patinoires."""
 
 from datetime import UTC, date, datetime
+import json
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -36,14 +37,20 @@ from custom_components.ville_lassomption.city import (
     html_to_text,
     merge_tax_events,
     parse_alerts,
+    parse_assessment,
     parse_calendar,
+    parse_council_videos,
+    parse_district,
+    parse_flood_zone,
     parse_french_date,
     parse_news,
     parse_public_notices,
     parse_rinks,
     parse_school_taxes,
+    parse_snow_priority,
     parse_taxes,
     point_in_rings,
+    polygon_distance_m,
     sector_found,
     tax_reminders,
     title_kind,
@@ -484,3 +491,64 @@ def test_parse_public_notices() -> None:
     assert notices[0].as_dict()["date"] == "2026-12-09"
     with pytest.raises(ValueError, match="avis publics"):
         parse_public_notices("<html>Erreur</html>")
+
+
+def test_snow_priority_prefers_the_street_of_the_address() -> None:
+    square = [
+        [[-73.0001, 45.0], [-72.9999, 45.0], [-72.9999, 45.0001], [-73.0001, 45.0001], [-73.0001, 45.0]]
+    ]
+    assert polygon_distance_m(45.00005, -73.0, square) == 0
+    # Environ 11 m au sud du carré.
+    assert 10 < polygon_distance_m(44.9999, -73.0, square) < 12
+
+    far = [[[x + 0.0003, y] for x, y in ring] for ring in square]
+    data = {
+        "features": [
+            {"attributes": {"Nom": "RUE DU COIN", "Priorite": "3"}, "geometry": {"rings": square}},
+            {"attributes": {"Nom": "RUE SAINT-JEAN OUEST", "Priorite": "2"}, "geometry": {"rings": far}},
+            {"attributes": {"Nom": None}, "geometry": {"rings": square}},
+        ]
+    }
+    home = (44.9999, -73.0)
+    nearest = parse_snow_priority(data, home, None)
+    assert nearest is not None
+    assert (nearest.street, nearest.priority) == ("RUE DU COIN", 3)
+    mine = parse_snow_priority(data, home, "SAINT-JEAN OUEST")
+    assert mine is not None
+    assert (mine.street, mine.priority) == ("RUE SAINT-JEAN OUEST", 2)
+    # Une autre rue que celles des environs : la plus proche.
+    assert parse_snow_priority(data, home, "NOTRE-DAME").street == "RUE DU COIN"  # type: ignore[union-attr]
+    assert parse_snow_priority({"features": []}, home, None) is None
+
+
+def test_flood_zone_matches_civic_number_and_street() -> None:
+    data = json.loads((FIXTURES / "zone_inondable.json").read_text(encoding="utf-8"))
+    found = parse_flood_zone(data, 130, "PARC")
+    assert found.in_zone
+    assert found.risk == "Faible"
+    assert found.address == "130 avenue du PARC"
+    assert not parse_flood_zone(data, 1130, "PARC").in_zone
+    assert not parse_flood_zone(data, 130, "SAINT-ETIENNE").in_zone
+    assert not parse_flood_zone(data, None, "PARC").in_zone
+
+
+def test_district_and_assessment() -> None:
+    district = parse_district(json.loads((FIXTURES / "district.json").read_text(encoding="utf-8")))
+    assert district is not None
+    assert (district.number, district.name) == (3, "Joseph-Édouard-Faribault")
+    assessment = parse_assessment(json.loads((FIXTURES / "role_evaluation.json").read_text(encoding="utf-8")))
+    assert assessment is not None
+    assert (assessment.civic, assessment.street) == (2501, "PRESQU'ILE")
+    assert (assessment.land, assessment.building, assessment.total) == (252000, 686900, 938900)
+    assert assessment.previous_total == 766500
+    assert assessment.variation_pc == 22.5
+    assert parse_district({"features": []}) is None
+    assert parse_assessment({"features": []}) is None
+
+
+def test_council_videos_keep_only_council_meetings() -> None:
+    videos = parse_council_videos((FIXTURES / "council_videos.xml").read_text(encoding="utf-8"))
+    assert len(videos) == 3
+    assert all("conseil" in video.title.lower() for video in videos)
+    with pytest.raises(ValueError, match="vidéos"):
+        parse_council_videos("<html></html>")

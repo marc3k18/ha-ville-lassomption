@@ -37,6 +37,27 @@ INFO_TRAVAUX_URL = "https://bit.ly/Info-travauxVLA"
 BEACH_STORY_ID = "ffab69c8431b4e52b3ae0cfc365a66c0"
 BEACH_DATA_URL = f"https://www.arcgis.com/sharing/rest/content/items/{BEACH_STORY_ID}/data"
 BEACH_PAGE_URL = f"https://storymaps.arcgis.com/stories/{BEACH_STORY_ID}"
+# Patinoire de l'étang du parc écologique (carte « Loisirs hivernaux »).
+POND_RINK_URL = f"{ARCGIS_URL}VLA_LoisirsHiver/FeatureServer/1/query"
+# Stationnements permis la nuit l'hiver (carte « Stationnement alternatif hivernal »).
+WINTER_LOTS_URL = f"{ARCGIS_URL}StationnementsHiver/FeatureServer/0/query"
+WINTER_LOTS_MAP_URL = (
+    "https://lassomption.maps.arcgis.com/apps/instant/basic/index.html?appid=2fdbf9ca7c794e378a5cdcc64975b601"
+)
+# Ma propriété : priorité de déneigement, district électoral, zone inondable et rôle d'évaluation.
+SNOW_PRIORITY_URL = f"{ARCGIS_URL}Priorités_déneigement_2026_2/FeatureServer/2/query"
+SNOW_PRIORITY_MAP_URL = "https://experience.arcgis.com/experience/defc868e97ef4ef79d16c17f8a67b719"
+DISTRICTS_URL = f"{ARCGIS_URL}Districts2020/FeatureServer/0/query"
+DISTRICTS_PAGE_URL = f"{BASE_URL}carte-districts/"
+FLOOD_URL = f"{ARCGIS_URL}INC_ProprietesZoneInondable_WFL1/FeatureServer/0/query"
+FLOOD_MAP_URL = "https://storymaps.arcgis.com/stories/dfe18bde4e29466ba9815874605cb870"
+ASSESSMENT_URL = f"{ARCGIS_URL}TRE_VariationsRoleUE_2025_v3/FeatureServer/1/query"
+ASSESSMENT_MAP_URL = "https://lassomption.maps.arcgis.com/apps/instant/sidebar/index.html?appid=017f47f005624045b11f345a925233a0"
+# Rues cherchées autour de la maison pour la priorité de déneigement (mètres).
+SNOW_PRIORITY_RADIUS = 150
+# Séances du conseil : ordres du jour (page de la Ville) et vidéos (chaîne YouTube de la Ville).
+COUNCIL_PAGE_URL = f"{BASE_URL}seances-conseil/"
+COUNCIL_VIDEOS_URL = "https://www.youtube.com/feeds/videos.xml?channel_id=UCTq9pUFk55QBC-NPdnpPdxQ"
 
 UPDATE_INTERVAL = timedelta(minutes=15)
 CALENDAR_INTERVAL = timedelta(hours=12)
@@ -49,6 +70,9 @@ CATEGORIES_INTERVAL = timedelta(hours=12)
 ECOPARC_INTERVAL = timedelta(hours=24)
 PUBLIC_NOTICES_INTERVAL = timedelta(hours=3)
 SCHOOL_TAX_INTERVAL = timedelta(hours=24)
+WINTER_LOTS_INTERVAL = timedelta(hours=24)
+PROPERTY_INTERVAL = timedelta(days=7)
+COUNCIL_INTERVAL = timedelta(hours=6)
 REQUEST_TIMEOUT = 20
 
 # Le calendrier est lu du mois passé jusqu'au premier mois vide, sans dépasser cette limite.
@@ -95,6 +119,7 @@ CONF_WATER_METER = "compteur_eau"
 CONF_SEASONAL = "evenements_saisonniers"
 CONF_PUBLIC_NOTICES = "avis_publics"
 CONF_SCHOOL_TAX = "taxe_scolaire"
+CONF_PROPERTY = "ma_propriete"
 GROUP_DEFAULTS = {
     CONF_PARKING: True,
     CONF_COLLECTIONS: True,
@@ -112,6 +137,7 @@ GROUP_DEFAULTS = {
     CONF_SEASONAL: True,
     CONF_PUBLIC_NOTICES: True,
     CONF_SCHOOL_TAX: False,
+    CONF_PROPERTY: False,
 }
 SECTOR_EAST = "est"
 SECTOR_WEST = "ouest"
@@ -131,6 +157,9 @@ SOURCE_CATEGORIES = "categories"
 SOURCE_ECOPARC = "ecoparc"
 SOURCE_PUBLIC_NOTICES = "avis_publics"
 SOURCE_SCHOOL_TAX = "taxe_scolaire"
+SOURCE_WINTER_LOTS = "stationnements_hiver"
+SOURCE_PROPERTY = "propriete"
+SOURCE_COUNCIL = "seances_conseil"
 
 # Résultat de la dernière lecture du site (capteur de diagnostic).
 RESULT_OK = "ok"
@@ -181,6 +210,7 @@ DEVICE_COLLECTION = "collecte_{kind}"
 DEVICE_SEASONAL = "evenements_saisonniers"
 DEVICE_PUBLIC_NOTICES = "avis_publics"
 DEVICE_SCHOOL_TAX = "taxe_scolaire"
+DEVICE_PROPERTY = "ma_propriete"
 
 # Nombre d'avis publics gardés dans l'attribut de la liste.
 MAX_LISTED_NOTICES = 10

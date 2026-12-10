@@ -324,6 +324,20 @@
             "name": "Titre"
           }
         }
+      },
+      "zone_inondable": {
+        "name": "Zone inondable",
+        "state_attributes": {
+          "risque": {
+            "name": "Risque"
+          },
+          "adresse": {
+            "name": "Adresse"
+          },
+          "carte": {
+            "name": "Carte"
+          }
+        }
       }
     },
     "sensor": {
@@ -807,6 +821,9 @@
           },
           "taxe_scolaire": {
             "name": "Taxe scolaire"
+          },
+          "ma_propriete": {
+            "name": "Ma propriété"
           }
         }
       },
@@ -1096,6 +1113,189 @@
             "name": "Durée (ms)"
           }
         }
+      },
+      "stationnement_permis_proche": {
+        "name": "Stationnement permis le plus proche",
+        "state_attributes": {
+          "adresse": {
+            "name": "Adresse"
+          },
+          "places": {
+            "name": "Places"
+          },
+          "heures": {
+            "name": "Heures"
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
+          "stationnements": {
+            "name": "Stationnements"
+          },
+          "carte": {
+            "name": "Carte"
+          }
+        }
+      },
+      "priorite_deneigement": {
+        "name": "Priorité de déneigement",
+        "state_attributes": {
+          "rue": {
+            "name": "Rue"
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
+          "carte": {
+            "name": "Carte"
+          }
+        }
+      },
+      "district": {
+        "name": "District électoral",
+        "state_attributes": {
+          "numero": {
+            "name": "Numéro"
+          },
+          "conseiller": {
+            "name": "Conseiller"
+          },
+          "courriel": {
+            "name": "Courriel"
+          },
+          "telephone": {
+            "name": "Téléphone"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "valeur_role": {
+        "name": "Valeur au rôle d'évaluation",
+        "state_attributes": {
+          "adresse": {
+            "name": "Adresse"
+          },
+          "terrain": {
+            "name": "Terrain"
+          },
+          "batiment": {
+            "name": "Bâtiment"
+          },
+          "valeur_precedente": {
+            "name": "Valeur au rôle précédent"
+          },
+          "variation_pourcent": {
+            "name": "Variation (%)"
+          },
+          "carte": {
+            "name": "Carte"
+          }
+        }
+      },
+      "derniere_seance_video": {
+        "name": "Dernière séance en vidéo",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "lien": {
+            "name": "Lien"
+          }
+        }
+      },
+      "dernier_ordre_du_jour": {
+        "name": "Dernier ordre du jour",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "lien": {
+            "name": "Lien"
+          },
+          "meme_jour": {
+            "name": "Même jour"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "derniere_lecture_stationnements_hiver": {
+        "name": "Dernière lecture (stationnements permis l'hiver)"
+      },
+      "resultat_lecture_stationnements_hiver": {
+        "name": "Résultat de la dernière lecture (stationnements permis l'hiver)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "derniere_lecture_propriete": {
+        "name": "Dernière lecture (ma propriété)"
+      },
+      "resultat_lecture_propriete": {
+        "name": "Résultat de la dernière lecture (ma propriété)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "derniere_lecture_seances_conseil": {
+        "name": "Dernière lecture (séances du conseil)"
+      },
+      "resultat_lecture_seances_conseil": {
+        "name": "Résultat de la dernière lecture (séances du conseil)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
       }
     },
     "button": {
@@ -1263,15 +1463,16 @@
           "compteur_eau": "Rappels de la lecture du compteur d'eau",
           "evenements_saisonniers": "Événements saisonniers (ventes-débarras, sapins, compost)",
           "avis_publics": "Avis publics",
-          "taxe_scolaire": "Taxe scolaire (centre de services scolaire, pas la Ville)"
+          "taxe_scolaire": "Taxe scolaire (centre de services scolaire, pas la Ville)",
+          "ma_propriete": "Ma propriété (déneigement, district, zone inondable, rôle d'évaluation)"
         },
         "data_description": {
-          "stationnement": "État du stationnement de nuit dans la rue et avis de la page d'accueil, lus aux 15 minutes.",
+          "stationnement": "État du stationnement de nuit dans la rue et avis de la page d'accueil, lus aux 15 minutes. Aussi le stationnement permis la nuit l'hiver le plus proche, lu une fois par jour.",
           "collectes": "Un calendrier par type de collecte, le nombre de jours avant la prochaine, et « aujourd'hui » et « demain ».",
           "alertes": "Coupures d'eau, avis d'ébullition et rues fermées de la carte Info-Travaux, lus aux 15 minutes.",
-          "conseil_activites": "Séances du conseil, activités de la Ville, et un calendrier par catégorie (sport et loisirs, culturel, cour municipale, autres). Les catégories sont lues aux 12 heures, pour le mois en cours et les deux suivants.",
+          "conseil_activites": "Séances du conseil, activités de la Ville, et un calendrier par catégorie (sport et loisirs, culturel, cour municipale, autres). Les catégories sont lues aux 12 heures, pour le mois en cours et les deux suivants. Aussi la dernière séance en vidéo et le dernier ordre du jour, lus aux 6 heures.",
           "nouvelles": "La plus récente nouvelle de la Ville, lue chaque heure.",
-          "patinoires": "Un capteur par patinoire extérieure (ouverte ou fermée).",
+          "patinoires": "Un capteur par patinoire extérieure (ouverte ou fermée), y compris la patinoire de l'étang du parc écologique.",
           "taxes": "Un calendrier des versements et de l'envoi des comptes, et le nombre de jours avant le prochain versement. Les rappels de versements du calendrier de la Ville complètent la page Paiement de taxes.",
           "licence_chien": "Un calendrier : renouvellement le 1er janvier, dernier jour au prix normal avant le 1er mars. Règle fixe de la Ville, rien n'est lu.",
           "plage": "État de la plage, qualité de l'eau et baignade surveillée, écrits par la Ville l'été. Hors saison, rien n'est publié et les capteurs restent vides.",
@@ -1284,7 +1485,8 @@
           "compteur_eau": "Un calendrier et un capteur : demande de lecture annuelle vers le 15 juillet, à retourner dans les 30 jours. Règle de la Ville, rien n'est lu.",
           "evenements_saisonniers": "Ventes-débarras, collecte des sapins naturels et distribution de compost, repérées dans le calendrier de la Ville : pour chacun, un calendrier, le nombre de jours avant le prochain et « aujourd'hui ».",
           "avis_publics": "Le plus récent avis public de la Ville (consultations, règlements, dérogations mineures), lu aux 3 heures, avec les avis récents en attribut.",
-          "taxe_scolaire": "Versements et envoi du compte de taxe scolaire, lus une fois par jour sur le site du Centre de services scolaire des Affluents (pas la Ville). Un calendrier et le nombre de jours avant le prochain versement."
+          "taxe_scolaire": "Versements et envoi du compte de taxe scolaire, lus une fois par jour sur le site du Centre de services scolaire des Affluents (pas la Ville). Un calendrier et le nombre de jours avant le prochain versement.",
+          "ma_propriete": "Trouvés à partir de la position de la maison et lus une fois par semaine sur les cartes de la Ville : priorité de déneigement de la rue, district électoral et son élu, zone inondable et valeur au rôle d'évaluation. Le nom du propriétaire n'est jamais lu. Désactivé par défaut."
         }
       }
     }
@@ -1366,6 +1568,9 @@
     },
     "taxe_scolaire": {
       "name": "Taxe scolaire"
+    },
+    "ma_propriete": {
+      "name": "Ma propriété"
     }
   }
 }

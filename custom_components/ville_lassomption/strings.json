@@ -324,6 +324,20 @@
             "name": "Title"
           }
         }
+      },
+      "zone_inondable": {
+        "name": "Flood zone",
+        "state_attributes": {
+          "risque": {
+            "name": "Risk"
+          },
+          "adresse": {
+            "name": "Address"
+          },
+          "carte": {
+            "name": "Map"
+          }
+        }
       }
     },
     "sensor": {
@@ -807,6 +821,9 @@
           },
           "taxe_scolaire": {
             "name": "School tax"
+          },
+          "ma_propriete": {
+            "name": "My property"
           }
         }
       },
@@ -1096,6 +1113,189 @@
             "name": "Duration (ms)"
           }
         }
+      },
+      "stationnement_permis_proche": {
+        "name": "Nearest allowed winter parking",
+        "state_attributes": {
+          "adresse": {
+            "name": "Address"
+          },
+          "places": {
+            "name": "Spaces"
+          },
+          "heures": {
+            "name": "Hours"
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
+          "stationnements": {
+            "name": "Parking lots"
+          },
+          "carte": {
+            "name": "Map"
+          }
+        }
+      },
+      "priorite_deneigement": {
+        "name": "Snow removal priority",
+        "state_attributes": {
+          "rue": {
+            "name": "Street"
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
+          "carte": {
+            "name": "Map"
+          }
+        }
+      },
+      "district": {
+        "name": "Electoral district",
+        "state_attributes": {
+          "numero": {
+            "name": "Number"
+          },
+          "conseiller": {
+            "name": "Councillor"
+          },
+          "courriel": {
+            "name": "Email"
+          },
+          "telephone": {
+            "name": "Phone"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "valeur_role": {
+        "name": "Assessed value",
+        "state_attributes": {
+          "adresse": {
+            "name": "Address"
+          },
+          "terrain": {
+            "name": "Land"
+          },
+          "batiment": {
+            "name": "Building"
+          },
+          "valeur_precedente": {
+            "name": "Previous roll value"
+          },
+          "variation_pourcent": {
+            "name": "Change (%)"
+          },
+          "carte": {
+            "name": "Map"
+          }
+        }
+      },
+      "derniere_seance_video": {
+        "name": "Latest council meeting video",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "lien": {
+            "name": "Link"
+          }
+        }
+      },
+      "dernier_ordre_du_jour": {
+        "name": "Latest council agenda",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "lien": {
+            "name": "Link"
+          },
+          "meme_jour": {
+            "name": "Same day"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "derniere_lecture_stationnements_hiver": {
+        "name": "Last read (winter parking lots)"
+      },
+      "resultat_lecture_stationnements_hiver": {
+        "name": "Last read result (winter parking lots)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "derniere_lecture_propriete": {
+        "name": "Last read (my property)"
+      },
+      "resultat_lecture_propriete": {
+        "name": "Last read result (my property)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "derniere_lecture_seances_conseil": {
+        "name": "Last read (council meetings)"
+      },
+      "resultat_lecture_seances_conseil": {
+        "name": "Last read result (council meetings)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
       }
     },
     "button": {
@@ -1263,15 +1463,16 @@
           "compteur_eau": "Water meter reading reminders",
           "evenements_saisonniers": "Seasonal events (garage sales, Christmas trees, compost)",
           "avis_publics": "Public notices",
-          "taxe_scolaire": "School tax (school service centre, not the City)"
+          "taxe_scolaire": "School tax (school service centre, not the City)",
+          "ma_propriete": "My property (snow removal, district, flood zone, property assessment)"
         },
         "data_description": {
-          "stationnement": "Night street parking status and home page notice, read every 15 minutes.",
+          "stationnement": "Night street parking status and home page notice, read every 15 minutes. Also the nearest lot where night parking is allowed in winter, read once a day.",
           "collectes": "One calendar per collection type, the days before the next one, and « today » and « tomorrow ».",
           "alertes": "Water shut-offs, boil water notices and closed streets from the Info-Travaux map, read every 15 minutes.",
-          "conseil_activites": "Council meetings, city activities, and one calendar per category (sports and recreation, culture, municipal court, other). Categories are read every 12 hours, for the current month and the next two.",
+          "conseil_activites": "Council meetings, city activities, and one calendar per category (sports and recreation, culture, municipal court, other). Categories are read every 12 hours, for the current month and the next two. Also the latest council meeting video and the latest agenda, read every 6 hours.",
           "nouvelles": "The city's latest news, read every hour.",
-          "patinoires": "One sensor per outdoor rink (open or closed).",
+          "patinoires": "One sensor per outdoor rink (open or closed), including the ecological park pond rink.",
           "taxes": "A calendar of the payments and of the bill mailing, and the days before the next payment. The payment reminders of the City calendar complete the Tax payment page.",
           "licence_chien": "A calendar: renewal on January 1, last day at the regular price before March 1. Fixed city rule, nothing is read.",
           "plage": "Beach status, water quality and supervised swimming, written by the city in summer. Off season nothing is published and the sensors stay empty.",
@@ -1284,7 +1485,8 @@
           "compteur_eau": "A calendar and a sensor: annual reading request around July 15, to return within 30 days. City rule, nothing is read.",
           "evenements_saisonniers": "Garage sales, Christmas tree collection and compost distribution, found in the City calendar: a calendar, the days before the next one and « today » for each.",
           "avis_publics": "The latest public notice of the City (consultations, by-laws, minor variances), read every 3 hours, with the recent ones in an attribute.",
-          "taxe_scolaire": "School tax payments and bill mailing, read once a day on the Centre de services scolaire des Affluents website (not the City). A calendar and the days before the next payment."
+          "taxe_scolaire": "School tax payments and bill mailing, read once a day on the Centre de services scolaire des Affluents website (not the City). A calendar and the days before the next payment.",
+          "ma_propriete": "Found from your home location and read once a week on the City's maps: snow removal priority of your street, electoral district and its councillor, flood zone and value on the assessment roll. The owner's name is never read. Off by default."
         }
       }
     }
@@ -1366,6 +1568,9 @@
     },
     "taxe_scolaire": {
       "name": "School tax"
+    },
+    "ma_propriete": {
+      "name": "My property"
     }
   }
 }

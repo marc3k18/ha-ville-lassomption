@@ -18,24 +18,36 @@ from .city import (
     Alert,
     Beach,
     CityEvent,
+    Council,
     EcoparcHours,
     NewsItem,
+    Property,
     PublicNotice,
     Rink,
+    WinterLot,
+    parse_agendas,
     parse_alerts,
+    parse_assessment,
     parse_beach,
     parse_calendar,
+    parse_council_videos,
+    parse_district,
     parse_ecoparc,
+    parse_flood_zone,
     parse_news,
+    parse_pond_rink,
     parse_public_notices,
     parse_rinks,
     parse_school_taxes,
+    parse_snow_priority,
     parse_taxes,
+    parse_winter_lots,
     sector_found,
 )
 from .const import (
     ALERT_ZONES_URL,
     ALERTS_URL,
+    ASSESSMENT_URL,
     BASE_URL,
     BEACH_DATA_URL,
     CACHE_NOTICE_MAX_AGE,
@@ -43,10 +55,15 @@ from .const import (
     CALENDAR_URL,
     CATEGORY_MONTHS,
     CITY_CATEGORIES,
+    COUNCIL_PAGE_URL,
+    COUNCIL_VIDEOS_URL,
+    DISTRICTS_URL,
     ECOPARC_URL,
+    FLOOD_URL,
     LIBRARY_CALENDAR_URL,
     LIBRARY_CATEGORIES,
     NEWS_URL,
+    POND_RINK_URL,
     POPUP_URL,
     PUBLIC_NOTICES_URL,
     RAW_MAX_LENGTH,
@@ -62,7 +79,10 @@ from .const import (
     SCHOOL_TAX_URL,
     SECTOR_LAYERS,
     SECTORS_URL,
+    SNOW_PRIORITY_RADIUS,
+    SNOW_PRIORITY_URL,
     TAXES_URL,
+    WINTER_LOTS_URL,
 )
 from .parser import Notice, parse_response
 
@@ -371,11 +391,110 @@ class VilleLAssomptionClient:
             )
             for layer in RINK_LAYERS
         }
+        pond = await self._fetch_json(
+            timer, POND_RINK_URL, {"where": "1=1", "outFields": "*", "returnGeometry": "false"}
+        )
         try:
-            rinks = parse_rinks(layers)
+            rinks = parse_rinks(layers) + parse_pond_rink(pond)
         except ValueError as err:
             raise timer.bad_answer(err) from err
         return rinks, timer.reading(RESULT_OK)
+
+    async def async_read_winter_lots(
+        self, home: tuple[float, float] | None
+    ) -> tuple[list[WinterLot], Reading]:
+        """Lit les stationnements permis la nuit l'hiver, triés du plus proche au plus loin."""
+        timer = _Timer()
+        data = await self._fetch_json(
+            timer,
+            WINTER_LOTS_URL,
+            {
+                "where": "1=1",
+                "outFields": "Lieu,Adresse,NB_places,Heures",
+                "returnGeometry": "true",
+                "outSR": "4326",
+            },
+        )
+        try:
+            lots = parse_winter_lots(data, home)
+        except ValueError as err:
+            raise timer.bad_answer(err) from err
+        return lots, timer.reading(RESULT_OK)
+
+    async def async_read_property(self, latitude: float, longitude: float) -> tuple[Property, Reading]:
+        """Lit ce que les cartes disent de la maison. Le nom du propriétaire n'est jamais demandé."""
+        timer = _Timer()
+        point = {
+            "geometry": f"{longitude},{latitude}",
+            "geometryType": "esriGeometryPoint",
+            "inSR": "4326",
+            "spatialRel": "esriSpatialRelIntersects",
+            "returnGeometry": "false",
+        }
+        role = await self._fetch_json(
+            timer,
+            ASSESSMENT_URL,
+            {**point, "outFields": "No_civ,Nom_voie,Adresse_im,T_pre,B_pre,Imm_pre,Imm_vig,PCT"},
+        )
+        district = await self._fetch_json(
+            timer, DISTRICTS_URL, {**point, "outFields": "NODISTRICT,District,CONSEILLER,Courriel,Telephone"}
+        )
+        streets = await self._fetch_json(
+            timer,
+            SNOW_PRIORITY_URL,
+            {
+                **point,
+                "outFields": "Nom,Priorite",
+                "distance": str(SNOW_PRIORITY_RADIUS),
+                "units": "esriSRUnit_Meter",
+                "returnGeometry": "true",
+                "outSR": "4326",
+                "maxAllowableOffset": "0.00005",
+                "geometryPrecision": "6",
+            },
+        )
+        try:
+            assessment = parse_assessment(role)
+            found_district = parse_district(district)
+            street = assessment.street if assessment else None
+            snow = parse_snow_priority(streets, (latitude, longitude), street)
+        except ValueError as err:
+            raise timer.bad_answer(err) from err
+        flood = None
+        if assessment is not None and assessment.civic is not None:
+            # La liste des zones inondables n'a que des adresses en texte : cherche par numéro civique.
+            listed = await self._fetch_json(
+                timer,
+                FLOOD_URL,
+                {
+                    "where": f"Adresse LIKE '%{assessment.civic} %'",
+                    "outFields": "Adresse,CategorieRisque",
+                    "returnGeometry": "false",
+                },
+            )
+            try:
+                flood = parse_flood_zone(listed, assessment.civic, assessment.street)
+            except ValueError as err:
+                raise timer.bad_answer(err) from err
+        found = Property(assessment, found_district, snow, flood)
+        nothing = assessment is None and found_district is None and snow is None
+        return found, timer.reading(RESULT_NO_NOTICE if nothing else RESULT_OK)
+
+    async def async_read_council(self) -> tuple[Council, Reading]:
+        """Lit la dernière vidéo d'une séance du conseil et les ordres du jour."""
+        timer = _Timer()
+        feed = await self._fetch(timer, COUNCIL_VIDEOS_URL)
+        page = await self._fetch(timer, COUNCIL_PAGE_URL)
+        try:
+            videos = parse_council_videos(feed)
+        except ValueError as err:
+            raise timer.bad_answer(err, feed[:RAW_MAX_LENGTH]) from err
+        try:
+            agendas = parse_agendas(page, BASE_URL)
+        except ValueError as err:
+            raise timer.bad_answer(err, page[:RAW_MAX_LENGTH]) from err
+        council = Council(videos[0] if videos else None, tuple(agendas))
+        return council, timer.reading(RESULT_OK)
 
     async def async_find_sector(self, latitude: float, longitude: float) -> str | None:
         """Secteur de collecte (est ou ouest) où se trouve ce point, ou None."""

@@ -22,6 +22,7 @@ from custom_components.ville_lassomption.const import (
     CONF_DOG_LICENCE,
     CONF_NEWS,
     CONF_PARKING,
+    CONF_PROPERTY,
     CONF_PUBLIC_NOTICES,
     CONF_RINKS,
     CONF_SCHOOL_TAX,
@@ -36,7 +37,7 @@ from custom_components.ville_lassomption.const import (
 )
 from custom_components.ville_lassomption.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import CALENDAR, EMPTY_BEACH, OK_NOTHING, SCHOOL_TAX_PAGE, TAXES_PAGE
+from .conftest import CALENDAR, EMPTY_BEACH, OK_NOTHING, PROPERTY, SCHOOL_TAX_PAGE, TAXES_PAGE
 from .test_init import TONIGHT, entity_id, setup, tick
 
 DOWN = VilleLAssomptionError(Reading(RESULT_UNREACHABLE, None, None, 20000, "Délai dépassé"))
@@ -213,6 +214,10 @@ async def test_city_calendars_without_collections(
         "resultat_lecture_calendrier",
         "derniere_lecture_categories",
         "resultat_lecture_categories",
+        "derniere_seance_video",
+        "dernier_ordre_du_jour",
+        "derniere_lecture_seances_conseil",
+        "resultat_lecture_seances_conseil",
         "lire_maintenant",
         "groupes_actives",
         "resume_du_jour",
@@ -420,3 +425,76 @@ async def test_public_notices(
     after = keys(hass, entry)
     assert "dernier_avis_public" not in after
     assert not {key for key in after if "debarras" in key or "sapins" in key or "compost" in key}
+
+
+@pytest.mark.freeze_time(TONIGHT)
+async def test_winter_lots_and_council(
+    hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace
+) -> None:
+    """Stationnement permis l'hiver avec le stationnement de nuit, séances avec les calendriers."""
+    entry = make_entry(**{CONF_SECTOR: "est"})
+    await setup(hass, entry)
+    lot = state(hass, entry, "sensor", "stationnement_permis_proche")
+    assert lot.state == "Parc des Moissons"
+    assert lot.attributes["places"] == 20
+    assert lot.attributes["distance_m"] == 850
+    assert len(lot.attributes["stationnements"]) == 2
+    assert state(hass, entry, "sensor", "resultat_lecture_stationnements_hiver").state == "ok"
+
+    video = state(hass, entry, "sensor", "derniere_seance_video")
+    assert video.state == "Séance ordinaire du conseil municipal - 8 décembre 2026"
+    assert video.attributes["date"] == "2026-12-09"
+    assert video.attributes["lien"] == "https://www.youtube.com/watch?v=abc"
+    agenda = state(hass, entry, "sensor", "dernier_ordre_du_jour")
+    assert agenda.state == "Séance ordinaire du 8 décembre 2026"
+    assert agenda.attributes["lien"].endswith("oj20261208.pdf")
+    assert [item["titre"] for item in agenda.attributes["meme_jour"]] == ["Séance extraordinaire du budget"]
+    assert state(hass, entry, "sensor", "resultat_lecture_seances_conseil").state == "ok"
+
+    # Ma propriété est désactivée par défaut : rien n'est lu.
+    assert mock_sources.my_property.call_count == 0
+    assert not {"priorite_deneigement", "district", "valeur_role", "zone_inondable"} & keys(hass, entry)
+
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_PARKING: False, CONF_CITY_CALENDARS: False}
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    after = keys(hass, entry)
+    assert not {"stationnement_permis_proche", "derniere_seance_video", "dernier_ordre_du_jour"} & after
+
+
+@pytest.mark.freeze_time(TONIGHT)
+async def test_my_property(hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace) -> None:
+    entry = make_entry(**{CONF_SECTOR: "est", CONF_PROPERTY: True})
+    await setup(hass, entry)
+    snow = state(hass, entry, "sensor", "priorite_deneigement")
+    assert snow.state == "1"
+    assert snow.attributes["rue"] == "RANG DE LA PRESQU'ILE"
+    district = state(hass, entry, "sensor", "district")
+    assert district.state == "Joseph-Édouard-Faribault"
+    assert district.attributes["numero"] == 3
+    assert district.attributes["conseiller"] == "Jonathan Gariépy"
+    value = state(hass, entry, "sensor", "valeur_role")
+    assert float(value.state) == 938900
+    assert value.attributes["unit_of_measurement"] == "CAD"
+    assert value.attributes["terrain"] == 252000
+    assert value.attributes["variation_pourcent"] == 22.5
+    assert "proprietaire" not in value.attributes
+    flood = state(hass, entry, "binary_sensor", "zone_inondable")
+    assert flood.state == "on"
+    assert flood.attributes["risque"] == "Faible"
+    assert state(hass, entry, "sensor", "resultat_lecture_propriete").state == "ok"
+    entity = er.async_get(hass).async_get(entity_id(hass, entry, "sensor", "district"))
+    assert entity is not None
+    device = dr.async_get(hass).async_get(entity.device_id)
+    assert device is not None
+    assert (DOMAIN, f"{entry.entry_id}_ma_propriete") in device.identifiers
+
+    # Adresse introuvable au rôle : la zone inondable est inconnue, le reste reste là.
+    mock_sources.my_property.return_value = (replace(PROPERTY, assessment=None, flood=None), OK_NOTHING)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert state(hass, entry, "binary_sensor", "zone_inondable").state == STATE_UNAVAILABLE
+    assert state(hass, entry, "sensor", "valeur_role").state == "unknown"
+    assert state(hass, entry, "sensor", "district").state == "Joseph-Édouard-Faribault"
