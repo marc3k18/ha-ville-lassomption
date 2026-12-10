@@ -23,8 +23,10 @@ from .const import (
     CONF_COLLECTIONS,
     CONF_SEASONAL,
     CONF_WATER_METER,
+    COUNCIL_PAGE_URL,
     DEVICE_ALERTS,
     DEVICE_BEACH,
+    DEVICE_CITY_CALENDARS,
     DEVICE_COLLECTION,
     DEVICE_NEWS,
     DEVICE_PARKING,
@@ -43,11 +45,13 @@ from .const import (
     SCHOOL_TAX_URL,
     SOURCE_PARKING,
     TAXES_URL,
+    WINTER_LOTS_MAP_URL,
 )
 from .coordinator import (
     AlertsCoordinator,
     BeachCoordinator,
     CalendarCoordinator,
+    CouncilCoordinator,
     NewsCoordinator,
     PublicNoticesCoordinator,
     RinksCoordinator,
@@ -55,6 +59,7 @@ from .coordinator import (
     TaxesCoordinator,
     VilleLAssomptionConfigEntry,
     VilleLAssomptionCoordinator,
+    WinterLotsCoordinator,
 )
 from .entity import (
     KeptDataEntity,
@@ -121,6 +126,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Ajoute les capteurs."""
+    from .property import property_sensors  # noqa: PLC0415
     from .schedules import (  # noqa: PLC0415
         EcoparcNextOpeningSensor,
         NextWateringSensor,
@@ -133,6 +139,7 @@ async def async_setup_entry(
     if data.parking is not None:
         entities += [ParkingSensor(data.parking), NoticeSensor(data.parking)]
         entities.extend(DiagnosticSensor(data.parking, description) for description in DIAGNOSTIC_SENSORS)
+    entities += _new_sensors(entry, property_sensors)
     if data.alerts is not None:
         entities += [AlertCountSensor(data.alerts), LatestAlertSensor(data.alerts)]
     if data.news is not None:
@@ -172,6 +179,21 @@ async def async_setup_entry(
 
         _add_rinks()
         entry.async_on_unload(rinks.async_add_listener(_add_rinks))
+
+
+def _new_sensors(
+    entry: VilleLAssomptionConfigEntry, property_sensors: Callable[[Any], list[SensorEntity]]
+) -> list[SensorEntity]:
+    """Stationnement permis l'hiver, Ma propriété et séances du conseil."""
+    data = entry.runtime_data
+    entities: list[SensorEntity] = []
+    if data.winter_lots is not None:
+        entities.append(WinterLotSensor(data.winter_lots))
+    if data.my_property is not None:
+        entities += property_sensors(data.my_property)
+    if data.council is not None:
+        entities += [CouncilVideoSensor(data.council), AgendaSensor(data.council)]
+    return entities
 
 
 def _date_sensors(entry: VilleLAssomptionConfigEntry) -> list[SensorEntity]:
@@ -253,6 +275,90 @@ class NoticeSensor(VilleLAssomptionEntity[VilleLAssomptionCoordinator], SensorEn
             "texte": notice.text if notice else None,
             "couleur": notice.color if notice else None,
             "stationnement": notice.is_parking if notice else False,
+        }
+
+
+class WinterLotSensor(KeptDataEntity[WinterLotsCoordinator], SensorEntity):
+    """Le stationnement de nuit permis l'hiver le plus proche de la maison, avec la liste en attribut."""
+
+    def __init__(self, coordinator: WinterLotsCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "stationnement_permis_proche", device=DEVICE_PARKING)
+
+    @property
+    def native_value(self) -> str | None:
+        """Le lieu le plus proche."""
+        lots = self.coordinator.data
+        return lots[0].name[:MAX_STATE_LENGTH] if lots else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """L'adresse, les places, les heures et tous les stationnements."""
+        lots = self.coordinator.data or []
+        nearest = lots[0].as_dict() if lots else {}
+        return {
+            "adresse": nearest.get("adresse"),
+            "places": nearest.get("places"),
+            "heures": nearest.get("heures"),
+            "distance_m": nearest.get("distance_m"),
+            "stationnements": [lot.as_dict() for lot in lots],
+            "carte": WINTER_LOTS_MAP_URL,
+        }
+
+
+class CouncilVideoSensor(KeptDataEntity[CouncilCoordinator], SensorEntity):
+    """La dernière séance du conseil en vidéo : le titre en état, la date et le lien en attributs."""
+
+    def __init__(self, coordinator: CouncilCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "derniere_seance_video", device=DEVICE_CITY_CALENDARS)
+
+    @property
+    def native_value(self) -> str | None:
+        """Titre de la vidéo."""
+        video = self.coordinator.data.video if self.coordinator.data else None
+        return video.title[:MAX_STATE_LENGTH] if video else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """La date de publication et le lien."""
+        video = self.coordinator.data.video if self.coordinator.data else None
+        return {
+            "date": video.published.isoformat() if video and video.published else None,
+            "lien": video.url if video else None,
+        }
+
+
+class AgendaSensor(KeptDataEntity[CouncilCoordinator], SensorEntity):
+    """Le dernier ordre du jour publié : la séance en état, la date et le PDF en attributs."""
+
+    def __init__(self, coordinator: CouncilCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "dernier_ordre_du_jour", device=DEVICE_CITY_CALENDARS)
+
+    @property
+    def native_value(self) -> str | None:
+        """Ex. : « Séance ordinaire du 8 décembre 2026 »."""
+        agendas = self.coordinator.data.agendas if self.coordinator.data else ()
+        if not agendas:
+            return None
+        latest = agendas[0]
+        return f"{latest.title} du {french_date(latest.day).split(' ', 1)[1]}"[:MAX_STATE_LENGTH]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """La date, le lien du PDF, les autres ordres du jour du même jour et la page."""
+        agendas = self.coordinator.data.agendas if self.coordinator.data else ()
+        latest = agendas[0] if agendas else None
+        return {
+            "date": latest.day.isoformat() if latest else None,
+            "lien": latest.url if latest else None,
+            "meme_jour": [
+                {"titre": agenda.title, "lien": agenda.url}
+                for agenda in agendas[1:]
+                if latest and agenda.day == latest.day
+            ],
+            "page": COUNCIL_PAGE_URL,
         }
 
 

@@ -14,12 +14,21 @@ from custom_components.ville_lassomption.city import (
     TYPE_BOIL_ON,
     TYPE_PLANNED,
     TYPE_URGENT,
+    Agenda,
     Alert,
+    Assessment,
     Beach,
     CityEvent,
+    Council,
+    CouncilVideo,
+    District,
+    FloodZone,
     NewsItem,
+    Property,
     PublicNotice,
     Rink,
+    SnowPriority,
+    WinterLot,
     parse_ecoparc,
 )
 from custom_components.ville_lassomption.const import DOMAIN, NAME, RESULT_NO_NOTICE, RESULT_OK
@@ -172,6 +181,45 @@ CATEGORIES = {
     ),
 }
 
+WINTER_LOTS = [
+    WinterLot("Parc des Moissons", "Adjacent au 1130 boulevard Jacques-Degeay", 20, "22h à 6h", 850.4),
+    WinterLot("Parc Roger-Toupin", "106 rue Beaurivage", 12, "22h à 6h", 2400.0),
+]
+PROPERTY = Property(
+    assessment=Assessment(
+        2501, "PRESQU'ILE", "2501 rang de la PRESQU'ILE", 252000, 686900, 938900, 766500, 22.5
+    ),
+    district=District(
+        3, "Joseph-Édouard-Faribault", "Jonathan Gariépy", "jgariepy@ville.lassomption.qc.ca", "450 589-5671"
+    ),
+    snow=SnowPriority("RANG DE LA PRESQU'ILE", 1, 12.3),
+    flood=FloodZone(True, "Faible", "2501 rang de la Presqu'Ile"),
+)
+COUNCIL = Council(
+    video=CouncilVideo(
+        "Séance ordinaire du conseil municipal - 8 décembre 2026",
+        date(2026, 12, 9),
+        "https://www.youtube.com/watch?v=abc",
+    ),
+    agendas=(
+        Agenda(
+            date(2026, 12, 8),
+            "Séance ordinaire",
+            "https://www.ville.lassomption.qc.ca/download.php?filename=oj20261208.pdf",
+        ),
+        Agenda(
+            date(2026, 12, 8),
+            "Séance extraordinaire du budget",
+            "https://www.ville.lassomption.qc.ca/download.php?filename=oj20261208extrabudget.pdf",
+        ),
+        Agenda(
+            date(2026, 11, 10),
+            "Séance ordinaire",
+            "https://www.ville.lassomption.qc.ca/download.php?filename=oj20261110-vf.pdf",
+        ),
+    ),
+)
+
 NEW_RINK = Rink("3_7", "Parc Nouveau", "ouverte_passable", None, None, None, None, None, None)
 
 
@@ -201,6 +249,9 @@ def mock_sources() -> Generator[SimpleNamespace]:
         patch(f"{API}.async_find_sector", AsyncMock(return_value="est")) as sector,
         patch(f"{API}.async_read_school_taxes", AsyncMock(return_value=(SCHOOL_TAX, OK))) as school_tax,
         patch(f"{API}.async_read_public_notices", AsyncMock(return_value=(PUBLIC_NOTICES, OK))) as notices,
+        patch(f"{API}.async_read_winter_lots", AsyncMock(return_value=(WINTER_LOTS, OK))) as winter_lots,
+        patch(f"{API}.async_read_property", AsyncMock(return_value=(PROPERTY, OK))) as my_property,
+        patch(f"{API}.async_read_council", AsyncMock(return_value=(COUNCIL, OK))) as council,
     ):
         yield SimpleNamespace(
             calendar=calendar,
@@ -214,6 +265,9 @@ def mock_sources() -> Generator[SimpleNamespace]:
             sector=sector,
             school_tax=school_tax,
             public_notices=notices,
+            winter_lots=winter_lots,
+            my_property=my_property,
+            council=council,
         )
 
 

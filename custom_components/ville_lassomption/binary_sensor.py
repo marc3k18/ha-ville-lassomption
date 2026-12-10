@@ -29,6 +29,7 @@ from .coordinator import (
     VilleLAssomptionCoordinator,
 )
 from .entity import KeptDataEntity, VilleLAssomptionDiagnosticEntity, VilleLAssomptionEntity
+from .property import FloodZoneBinarySensor
 from .schedules import EcoparcOpenBinarySensor, WateringNowBinarySensor, WateringTodayBinarySensor
 from .sensor import beach_attributes, parking_attributes
 
@@ -65,6 +66,8 @@ async def async_setup_entry(
             entities += [WateringNowBinarySensor(entry, system), WateringTodayBinarySensor(entry, system)]
     if data.ecoparc is not None:
         entities.append(EcoparcOpenBinarySensor(data.ecoparc))
+    if data.my_property is not None:
+        entities.append(FloodZoneBinarySensor(data.my_property))
     async_add_entities(entities)
 
 

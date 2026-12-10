@@ -277,6 +277,8 @@ async def test_rinks(
         "taxes",
         "categories",
         "avis_publics",
+        "stationnements_hiver",
+        "seances_conseil",
     }
     assert diag["groups"] == [
         "alertes",

@@ -917,3 +917,337 @@ def parse_public_notices(page: str) -> list[PublicNotice]:
         title = found[4].strip().replace(" | ", " : ")
         notices.append(PublicNotice(day, title, html.unescape(match[1]) or None))
     return sorted(notices, key=lambda notice: notice.day, reverse=True)
+
+
+# Patinoire de l'étang du parc écologique (carte « Loisirs hivernaux »).
+
+POND_RINK_NAME = "Étang du parc écologique"
+
+
+def parse_pond_rink(data: Any) -> list[Rink]:
+    """La patinoire de l'étang : ouverte selon le champ Ouverture, la glace selon Condition."""
+    rinks: list[Rink] = []
+    for feature in _features(data):
+        attrs = feature.get("attributes") or {}
+        if attrs.get("OBJECTID") is None:
+            continue
+        opened = normalize(str(attrs.get("Ouverture") or ""))
+        condition = RINK_OPEN if opened.startswith("OUI") else RINK_CLOSED if opened else None
+        hours = [str(attrs[key]).strip() for key in ("Horaire", "Horaire2") if attrs.get(key)]
+        rinks.append(
+            Rink(
+                key=f"etang_{attrs['OBJECTID']}",
+                name=POND_RINK_NAME,
+                condition=condition,
+                ice=str(attrs["Condition"]).strip() if attrs.get("Condition") else None,
+                address=None,
+                sheets=None,
+                skating_hours=" ; ".join(hours) or None,
+                hockey_hours=None,
+                comments=str(attrs["Cout"]).strip() if attrs.get("Cout") else None,
+            )
+        )
+    return rinks
+
+
+# Stationnements permis la nuit l'hiver.
+
+
+@dataclass(frozen=True)
+class WinterLot:
+    """Un terrain de la Ville où le stationnement de nuit est permis l'hiver."""
+
+    name: str
+    address: str | None
+    places: int | None
+    hours: str | None
+    distance_m: float | None
+
+    def as_dict(self) -> dict[str, Any]:
+        """Pour les attributs."""
+        return {
+            "lieu": self.name,
+            "adresse": self.address,
+            "places": self.places,
+            "heures": self.hours,
+            "distance_m": round(self.distance_m) if self.distance_m is not None else None,
+        }
+
+
+def _int(value: Any) -> int | None:
+    try:
+        return int(str(value).strip())
+    except TypeError, ValueError:
+        return None
+
+
+def parse_winter_lots(data: Any, home: tuple[float, float] | None) -> list[WinterLot]:
+    """Les stationnements permis l'hiver, du plus proche de la maison au plus loin."""
+    lots: list[WinterLot] = []
+    for feature in _features(data):
+        attrs = feature.get("attributes") or {}
+        name = str(attrs.get("Lieu") or "").strip()
+        if not name:
+            continue
+        geometry = feature.get("geometry") or {}
+        distance = None
+        if (
+            home is not None
+            and isinstance(geometry.get("x"), int | float)
+            and isinstance(geometry.get("y"), int | float)
+        ):
+            distance = distance_m(home[0], home[1], geometry["y"], geometry["x"])
+        lots.append(
+            WinterLot(
+                name=name,
+                address=str(attrs["Adresse"]).strip() if attrs.get("Adresse") else None,
+                places=_int(attrs.get("NB_places")),
+                hours=str(attrs["Heures"]).strip() if attrs.get("Heures") else None,
+                distance_m=distance,
+            )
+        )
+    return sorted(lots, key=lambda lot: (lot.distance_m is None, lot.distance_m or 0.0))
+
+
+# Ma propriété : rôle d'évaluation, district électoral, priorité de déneigement et zone inondable.
+
+
+@dataclass(frozen=True)
+class Assessment:
+    """La valeur de la propriété au rôle d'évaluation (sans le nom du propriétaire)."""
+
+    civic: int | None
+    street: str | None
+    address: str | None
+    land: int | None
+    building: int | None
+    total: int | None
+    previous_total: int | None
+    variation_pc: float | None
+
+
+def _money(value: Any) -> int | None:
+    return round(value) if isinstance(value, int | float) else None
+
+
+def parse_assessment(data: Any) -> Assessment | None:
+    """Le lot où se trouve la maison, ou None si aucun lot n'est trouvé."""
+    for feature in _features(data):
+        attrs = feature.get("attributes") or {}
+        pct = attrs.get("PCT")
+        return Assessment(
+            civic=_int(attrs.get("No_civ")),
+            street=str(attrs["Nom_voie"]).strip() if attrs.get("Nom_voie") else None,
+            address=str(attrs["Adresse_im"]).strip() if attrs.get("Adresse_im") else None,
+            land=_money(attrs.get("T_pre")),
+            building=_money(attrs.get("B_pre")),
+            total=_money(attrs.get("Imm_pre")),
+            previous_total=_money(attrs.get("Imm_vig")),
+            variation_pc=round(pct, 1) if isinstance(pct, int | float) else None,
+        )
+    return None
+
+
+@dataclass(frozen=True)
+class District:
+    """Le district électoral de la maison et son conseiller ou sa conseillère (élu)."""
+
+    number: int | None
+    name: str
+    councillor: str | None
+    email: str | None
+    phone: str | None
+
+
+def parse_district(data: Any) -> District | None:
+    """Le district où se trouve la maison."""
+    for feature in _features(data):
+        attrs = feature.get("attributes") or {}
+        name = str(attrs.get("District") or "").strip()
+        if not name:
+            continue
+        # « (3) Joseph-Édouard-Faribault » : le numéro est déjà dans le champ NODISTRICT.
+        name = re.sub(r"^\(\d+\)\s*", "", name)
+        return District(
+            number=_int(attrs.get("NODISTRICT")),
+            name=name,
+            councillor=str(attrs["CONSEILLER"]).strip() if attrs.get("CONSEILLER") else None,
+            email=str(attrs["Courriel"]).strip() if attrs.get("Courriel") else None,
+            phone=str(attrs["Telephone"]).strip() if attrs.get("Telephone") else None,
+        )
+    return None
+
+
+@dataclass(frozen=True)
+class SnowPriority:
+    """La priorité de déneigement de la rue de la maison (1 passe en premier)."""
+
+    street: str
+    priority: int | None
+    distance_m: float
+
+
+def _origin_distance(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Distance de l'origine (la maison) à un segment, en coordonnées planes."""
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    length = dx * dx + dy * dy
+    t = 0.0 if length == 0 else max(0.0, min(1.0, (-ax * dx - ay * dy) / length))
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+def polygon_distance_m(lat: float, lon: float, rings: list[list[list[float]]]) -> float:
+    """Distance en mètres d'un point au bord d'un polygone ArcGIS (0 si le point est dedans)."""
+    if point_in_rings(lat, lon, rings):
+        return 0.0
+    # Projection locale : assez précise à l'échelle d'une rue.
+    scale_x = 111320 * math.cos(math.radians(lat))
+    scale_y = 110574
+    best = math.inf
+    for ring in rings:
+        points = [((x - lon) * scale_x, (y - lat) * scale_y) for x, y, *_ in ring]
+        for a, b in zip(points, points[1:] + points[:1], strict=True):
+            best = min(best, _origin_distance(a, b))
+    return best
+
+
+def _same_street(name: str, street: str | None) -> bool:
+    """Vrai si le nom de rue de la carte (« RUE SAINT-JEAN ») est celui du rôle (« SAINT-JEAN »)."""
+    if not street:
+        return False
+    words = normalize(name).replace("-", " ").split()
+    wanted = normalize(street).replace("-", " ").split()
+    return any(words[index : index + len(wanted)] == wanted for index in range(len(words)))
+
+
+def parse_snow_priority(data: Any, home: tuple[float, float], street: str | None) -> SnowPriority | None:
+    """La rue la plus proche de la maison, celle de l'adresse d'abord si elle est dans les environs."""
+    found: list[SnowPriority] = []
+    for feature in _features(data):
+        attrs = feature.get("attributes") or {}
+        name = str(attrs.get("Nom") or "").strip()
+        rings = (feature.get("geometry") or {}).get("rings")
+        if not name or not isinstance(rings, list):
+            continue
+        found.append(SnowPriority(name, _int(attrs.get("Priorite")), polygon_distance_m(*home, rings)))
+    if not found:
+        return None
+    mine = [item for item in found if _same_street(item.street, street)]
+    return min(mine or found, key=lambda item: item.distance_m)
+
+
+@dataclass(frozen=True)
+class FloodZone:
+    """La maison sur la liste des propriétés en zone inondable de la Ville."""
+
+    in_zone: bool
+    risk: str | None
+    address: str | None
+
+
+_CIVIC_RE = re.compile(r"^\s*(\d+)\s+(.*)$")
+
+
+def parse_flood_zone(data: Any, civic: int | None, street: str | None) -> FloodZone:
+    """Cherche le numéro civique et la rue de la maison dans la liste (adresses en texte)."""
+    for feature in _features(data):
+        attrs = feature.get("attributes") or {}
+        address = str(attrs.get("Adresse") or "").strip()
+        found = _CIVIC_RE.match(address)
+        if civic is None or found is None or int(found[1]) != civic:
+            continue
+        if not _same_street(found[2].split(",")[0], street):
+            continue
+        risk = str(attrs.get("CategorieRisque") or "").strip() or None
+        # « 1-Faible » devient « Faible ».
+        risk = re.sub(r"^\d+\s*-\s*", "", risk) if risk else None
+        return FloodZone(True, risk, address.split(",")[0].strip())
+    return FloodZone(False, None, None)
+
+
+@dataclass(frozen=True)
+class Property:
+    """Ce que les cartes de la Ville disent de la maison."""
+
+    assessment: Assessment | None
+    district: District | None
+    snow: SnowPriority | None
+    flood: FloodZone | None
+
+
+# Séances du conseil : vidéos et ordres du jour.
+
+
+@dataclass(frozen=True)
+class CouncilVideo:
+    """Une vidéo d'une séance du conseil sur la chaîne YouTube de la Ville."""
+
+    title: str
+    published: date | None
+    url: str | None
+
+
+@dataclass(frozen=True)
+class Agenda:
+    """Un ordre du jour d'une séance du conseil (un PDF)."""
+
+    day: date
+    title: str
+    url: str
+
+
+@dataclass(frozen=True)
+class Council:
+    """La dernière séance en vidéo et le dernier ordre du jour publié."""
+
+    video: CouncilVideo | None
+    agendas: tuple[Agenda, ...]
+
+
+_ENTRY_RE = re.compile(r"<entry>(.*?)</entry>", re.S)
+_TITLE_RE = re.compile(r"<title>(.*?)</title>", re.S)
+_LINK_RE = re.compile(r"<link[^>]*rel=\"alternate\"[^>]*href=\"([^\"]+)\"")
+_PUBLISHED_RE = re.compile(r"<published>(\d{4})-(\d{2})-(\d{2})")
+
+
+def parse_council_videos(feed: str) -> list[CouncilVideo]:
+    """Les vidéos des séances du conseil du fil YouTube de la Ville, la plus récente d'abord."""
+    if "<feed" not in feed:
+        raise ValueError("Le fil des vidéos de la Ville est illisible")
+    videos: list[CouncilVideo] = []
+    for entry in _ENTRY_RE.findall(feed):
+        title = _TITLE_RE.search(entry)
+        if title is None:
+            continue
+        text = html.unescape(title[1]).strip()
+        if "CONSEIL" not in normalize(text):
+            continue
+        link = _LINK_RE.search(entry)
+        published = _PUBLISHED_RE.search(entry)
+        day = None
+        if published is not None:
+            try:
+                day = date(int(published[1]), int(published[2]), int(published[3]))
+            except ValueError:
+                day = None
+        videos.append(CouncilVideo(text, day, html.unescape(link[1]) if link else None))
+    return sorted(videos, key=lambda video: video.published or date.min, reverse=True)
+
+
+_AGENDA_RE = re.compile(
+    r"href=\"([^\"]*filename=oj[^\"]*)\"[^>]*>\s*Ordre du jour\s*-\s*(\d{4})-(\d{2})-(\d{2})\s*-\s*([^<]+)"
+)
+
+
+def parse_agendas(page: str, base_url: str) -> list[Agenda]:
+    """Les ordres du jour de la page des séances, le plus récent d'abord."""
+    if "Ordres du jour" not in page and "Ordre du jour" not in page:
+        raise ValueError("La page des séances n'a pas les ordres du jour")
+    agendas: list[Agenda] = []
+    for match in _AGENDA_RE.finditer(page):
+        try:
+            day = date(int(match[2]), int(match[3]), int(match[4]))
+        except ValueError:
+            continue
+        agendas.append(Agenda(day, clean_text(match[5]), urljoin(base_url, html.unescape(match[1]))))
+    return sorted(agendas, key=lambda agenda: agenda.day, reverse=True)

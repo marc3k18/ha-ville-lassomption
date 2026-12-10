@@ -13,10 +13,16 @@ from custom_components.ville_lassomption.api import VilleLAssomptionClient, Vill
 from custom_components.ville_lassomption.const import (
     ALERT_ZONES_URL,
     ALERTS_URL,
+    ASSESSMENT_URL,
     CALENDAR_URL,
+    COUNCIL_PAGE_URL,
+    COUNCIL_VIDEOS_URL,
+    DISTRICTS_URL,
     ECOPARC_URL,
+    FLOOD_URL,
     LIBRARY_CALENDAR_URL,
     NEWS_URL,
+    POND_RINK_URL,
     POPUP_URL,
     PUBLIC_NOTICES_URL,
     RESULT_BAD_ANSWER,
@@ -31,7 +37,9 @@ from custom_components.ville_lassomption.const import (
     SECTOR_LAYERS,
     SECTOR_WEST,
     SECTORS_URL,
+    SNOW_PRIORITY_URL,
     TAXES_URL,
+    WINTER_LOTS_URL,
 )
 
 from .conftest import ALLOWED_BODY, ECOPARC_PAGE, FIXTURES
@@ -235,13 +243,21 @@ async def test_read_rinks(hass: HomeAssistant, aioclient_mock: AiohttpClientMock
     for layer in RINK_LAYERS:
         features = [{"attributes": {"OBJECTID": layer, "Parc": f"Parc {layer}", "Condition": "Ouverte"}}]
         aioclient_mock.get(RINKS_URL.format(layer=layer), json={"features": features})
+    aioclient_mock.get(POND_RINK_URL, text=(FIXTURES / "patinoire_etang.json").read_text(encoding="utf-8"))
     rinks, reading = await client(hass).async_read_rinks()
     assert reading.result == RESULT_OK
-    assert [rink.name for rink in rinks] == ["Parc 1", "Parc 2", "Parc 3"]
+    assert [rink.name for rink in rinks] == ["Parc 1", "Parc 2", "Parc 3", "Étang du parc écologique"]
+    pond = rinks[3]
+    assert pond.key == "etang_1"
+    assert pond.condition == "ouverte"
+    assert pond.ice == "Bonne"
+    assert pond.skating_hours == "Le vendredi de 16h à 17h ; Le dimanche de 14h à 15h30"
+    assert pond.comments == "Activité gratuite"
 
     aioclient_mock.clear_requests()
     for layer in RINK_LAYERS:
         aioclient_mock.get(RINKS_URL.format(layer=layer), json={"oups": True})
+    aioclient_mock.get(POND_RINK_URL, json={"features": []})
     with pytest.raises(VilleLAssomptionError) as err:
         await client(hass).async_read_rinks()
     assert err.value.reading.result == RESULT_BAD_ANSWER
@@ -313,4 +329,104 @@ async def test_read_ecoparc(hass: HomeAssistant, aioclient_mock: AiohttpClientMo
     aioclient_mock.get(ECOPARC_URL, text="<html>Bienvenue</html>")
     with pytest.raises(VilleLAssomptionError) as err:
         await client(hass).async_read_ecoparc()
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+async def test_read_winter_lots(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(WINTER_LOTS_URL, text=fixture("stationnements_hiver.json"))
+    # Maison près du parc des Moissons.
+    lots, reading = await client(hass).async_read_winter_lots((45.849, -73.422))
+    assert reading.result == RESULT_OK
+    assert lots[0].name == "Parc des Moissons"
+    assert len(lots) == 4
+    assert lots[0].places == 20
+    assert lots[0].hours == "22h à 6h"
+    assert lots[0].distance_m < 200
+    assert next(lot for lot in lots if lot.name == "Rue Saint-Jacques").places is None
+    params = aioclient_mock.mock_calls[0][1].query
+    assert params["outSR"] == "4326"
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(WINTER_LOTS_URL, json={"error": {"message": "panne"}})
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_winter_lots(None)
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+HOME = (45.820606, -73.456766)
+
+
+async def test_read_property(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(ASSESSMENT_URL, text=fixture("role_evaluation.json"))
+    aioclient_mock.get(DISTRICTS_URL, text=fixture("district.json"))
+    aioclient_mock.get(SNOW_PRIORITY_URL, text=fixture("priorites_deneigement.json"))
+    aioclient_mock.get(FLOOD_URL, text=fixture("zone_inondable_vide.json"))
+    found, reading = await client(hass).async_read_property(*HOME)
+    assert reading.result == RESULT_OK
+    assert found.assessment is not None
+    assert found.assessment.total == 938900
+    assert found.assessment.address == "2501 rang de la PRESQU'ILE"
+    assert found.district is not None
+    assert found.district.name == "Joseph-Édouard-Faribault"
+    assert found.snow is not None
+    assert (found.snow.street, found.snow.priority) == ("RANG DE LA PRESQU'ILE", 1)
+    assert found.flood is not None
+    assert not found.flood.in_zone
+    queries = [call[1].query for call in aioclient_mock.mock_calls]
+    # Le nom du propriétaire n'est jamais demandé.
+    assert all("Nom_propri" not in query.get("outFields", "") for query in queries)
+    assert queries[-1]["where"] == "Adresse LIKE '%2501 %'"
+
+    # Hors de la ville : rien de trouvé, et la liste des zones inondables n'est pas lue.
+    aioclient_mock.clear_requests()
+    for url in (ASSESSMENT_URL, DISTRICTS_URL, SNOW_PRIORITY_URL):
+        aioclient_mock.get(url, json={"features": []})
+    found, reading = await client(hass).async_read_property(45.0, -73.0)
+    assert reading.result == RESULT_NO_NOTICE
+    assert found.flood is None
+    assert len(aioclient_mock.mock_calls) == 3
+
+    aioclient_mock.clear_requests()
+    for url in (ASSESSMENT_URL, DISTRICTS_URL, SNOW_PRIORITY_URL):
+        aioclient_mock.get(url, json={"oups": True})
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_property(*HOME)
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+async def test_read_council(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(COUNCIL_VIDEOS_URL, text=fixture("council_videos.xml"))
+    aioclient_mock.get(COUNCIL_PAGE_URL, text=fixture("seances_conseil.html"))
+    council, reading = await client(hass).async_read_council()
+    assert reading.result == RESULT_OK
+    assert council.video is not None
+    assert council.video.title == "Séance ordinaire du conseil municipal - 8 décembre 2026"
+    assert council.video.published == date(2026, 12, 9)
+    assert council.video.url.startswith("https://www.youtube.com/watch?v=")
+    assert [(a.day, a.title) for a in council.agendas] == [
+        (date(2026, 12, 8), "Séance ordinaire"),
+        (date(2026, 12, 8), "Séance extraordinaire du budget"),
+        (date(2026, 11, 10), "Séance ordinaire"),
+        (date(2026, 10, 13), "Séance ordinaire"),
+    ]
+    assert (
+        council.agendas[0].url == "https://www.ville.lassomption.qc.ca/download.php?filename=oj20261208.pdf"
+    )
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(COUNCIL_VIDEOS_URL, text="<html>erreur</html>")
+    aioclient_mock.get(COUNCIL_PAGE_URL, text=fixture("seances_conseil.html"))
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_council()
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(COUNCIL_VIDEOS_URL, text=fixture("council_videos.xml"))
+    aioclient_mock.get(COUNCIL_PAGE_URL, text="<html>Bienvenue</html>")
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_council()
     assert err.value.reading.result == RESULT_BAD_ANSWER
