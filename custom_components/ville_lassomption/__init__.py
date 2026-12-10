@@ -14,7 +14,7 @@ from homeassistant.helpers.event import async_track_time_change
 
 from .api import VilleLAssomptionClient, VilleLAssomptionError
 from .cache import ResponseCache
-from .city import COLLECTION_KINDS, KIND_ACTIVITY, KIND_COUNCIL
+from .city import COLLECTION_KINDS, KIND_ACTIVITY, KIND_COUNCIL, KIND_TAX_REMINDER, SEASONAL_KINDS
 from .const import (
     CITY_CATEGORIES,
     CONF_ALERTS,
@@ -26,7 +26,10 @@ from .const import (
     CONF_LIBRARY,
     CONF_NEWS,
     CONF_PARKING,
+    CONF_PUBLIC_NOTICES,
     CONF_RINKS,
+    CONF_SCHOOL_TAX,
+    CONF_SEASONAL,
     CONF_SECTOR,
     CONF_TAXES,
     CONF_WATERING,
@@ -45,7 +48,9 @@ from .coordinator import (
     CategoriesCoordinator,
     EcoparcCoordinator,
     NewsCoordinator,
+    PublicNoticesCoordinator,
     RinksCoordinator,
+    SchoolTaxCoordinator,
     TaxesCoordinator,
     VilleLAssomptionConfigEntry,
     VilleLAssomptionCoordinator,
@@ -101,6 +106,11 @@ def _calendar_kinds(groups: frozenset[str]) -> tuple[str, ...]:
         kinds += COLLECTION_KINDS
     if CONF_CITY_CALENDARS in groups:
         kinds += (KIND_COUNCIL, KIND_ACTIVITY)
+    if CONF_SEASONAL in groups:
+        kinds += SEASONAL_KINDS
+    # Deuxième source des échéances de taxes : les rappels du calendrier.
+    if CONF_TAXES in groups:
+        kinds += (KIND_TAX_REMINDER,)
     return kinds
 
 
@@ -163,9 +173,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
         alerts=AlertsCoordinator(hass, entry, client) if CONF_ALERTS in groups else None,
         news=NewsCoordinator(hass, entry, client) if CONF_NEWS in groups else None,
         rinks=RinksCoordinator(hass, entry, client) if CONF_RINKS in groups else None,
-        taxes=TaxesCoordinator(hass, entry, client) if CONF_TAXES in groups else None,
+        taxes=TaxesCoordinator(hass, entry, client, calendar) if CONF_TAXES in groups else None,
         beach=BeachCoordinator(hass, entry, client) if CONF_BEACH in groups else None,
         ecoparc=EcoparcCoordinator(hass, entry, client) if CONF_ECOPARC in groups else None,
+        public_notices=(
+            PublicNoticesCoordinator(hass, entry, client) if CONF_PUBLIC_NOTICES in groups else None
+        ),
+        school_tax=SchoolTaxCoordinator(hass, entry, client) if CONF_SCHOOL_TAX in groups else None,
         categories=(
             CategoriesCoordinator(hass, entry, client, keys) if (keys := _category_keys(groups)) else None
         ),
@@ -190,7 +204,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
     @callback
     def _new_day(_now: datetime) -> None:
         """À minuit, « demain » devient « aujourd'hui » et les jours restants baissent."""
-        for source in (data.calendar, data.taxes):
+        for source in (data.calendar, data.taxes, data.school_tax):
             if source is not None:
                 source.async_update_listeners()
 
@@ -203,6 +217,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
         entry.async_on_unload(async_track_time_change(hass, _night_changed, hour=[0, 6], minute=0, second=1))
         entry.async_on_unload(async_track_time_change(hass, _notice_time, hour=16, minute=31, second=0))
     entry.async_on_unload(async_track_time_change(hass, _new_day, hour=0, minute=0, second=2))
+    if data.taxes is not None and data.calendar is not None:
+        # Les rappels du calendrier complètent les échéances : les entités des taxes suivent ses lectures.
+        entry.async_on_unload(data.calendar.async_add_listener(data.taxes.async_update_listeners))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _remove_old_entities(hass, entry)

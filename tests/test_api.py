@@ -18,6 +18,7 @@ from custom_components.ville_lassomption.const import (
     LIBRARY_CALENDAR_URL,
     NEWS_URL,
     POPUP_URL,
+    PUBLIC_NOTICES_URL,
     RESULT_BAD_ANSWER,
     RESULT_HTTP_ERROR,
     RESULT_NO_NOTICE,
@@ -25,6 +26,7 @@ from custom_components.ville_lassomption.const import (
     RESULT_UNREACHABLE,
     RINK_LAYERS,
     RINKS_URL,
+    SCHOOL_TAX_URL,
     SECTOR_EAST,
     SECTOR_LAYERS,
     SECTOR_WEST,
@@ -32,7 +34,7 @@ from custom_components.ville_lassomption.const import (
     TAXES_URL,
 )
 
-from .conftest import ALLOWED_BODY, ECOPARC_PAGE
+from .conftest import ALLOWED_BODY, ECOPARC_PAGE, FIXTURES
 
 
 def client(hass: HomeAssistant) -> VilleLAssomptionClient:
@@ -158,6 +160,33 @@ async def test_read_taxes(hass: HomeAssistant, aioclient_mock: AiohttpClientMock
     aioclient_mock.get(TAXES_URL, text="<html></html>")
     with pytest.raises(VilleLAssomptionError) as err:
         await client(hass).async_read_taxes()
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+async def test_read_school_taxes(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(SCHOOL_TAX_URL, text=(FIXTURES / "taxe_scolaire.html").read_text(encoding="utf-8"))
+    events, reading = await client(hass).async_read_school_taxes()
+    assert [event.day for event in events] == [date(2026, 8, 10), date(2026, 9, 10), date(2026, 12, 9)]
+    assert events[0].url == SCHOOL_TAX_URL
+    assert reading.result == RESULT_OK
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(SCHOOL_TAX_URL, text="<html></html>")
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_school_taxes()
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+async def test_read_public_notices(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(PUBLIC_NOTICES_URL, text=(FIXTURES / "avis_publics.html").read_text(encoding="utf-8"))
+    notices, reading = await client(hass).async_read_public_notices()
+    assert len(notices) == 3
+    assert reading.result == RESULT_OK
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PUBLIC_NOTICES_URL, text="<html></html>")
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_read_public_notices()
     assert err.value.reading.result == RESULT_BAD_ANSWER
 
 

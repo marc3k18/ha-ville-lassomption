@@ -29,6 +29,14 @@ COLLECTION_KINDS = (KIND_GARBAGE, KIND_RECYCLING, KIND_ORGANIC, KIND_BULKY, KIND
 CALENDAR_KINDS = (*COLLECTION_KINDS, KIND_COUNCIL, KIND_ACTIVITY)
 # Collectes faites par secteur : sans secteur connu, on ne peut rien dire.
 SECTOR_KINDS = (KIND_GARBAGE, KIND_BULKY)
+# Événements saisonniers, repérés par leur titre parmi les activités du calendrier.
+KIND_GARAGE_SALE = "vente_debarras"
+KIND_TREES = "collecte_sapins"
+KIND_COMPOST = "distribution_compost"
+SEASONAL_KINDS = (KIND_GARAGE_SALE, KIND_TREES, KIND_COMPOST)
+# Rappels des versements de taxes dans le calendrier (deuxième source des échéances).
+KIND_TAX_REMINDER = "rappel_taxes"
+TITLE_KINDS = (*SEASONAL_KINDS, KIND_TAX_REMINDER)
 
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 
@@ -102,6 +110,20 @@ def classify(title: str) -> tuple[str, str | None]:
     return KIND_ACTIVITY, None
 
 
+def title_kind(title: str) -> str | None:
+    """Événement saisonnier ou rappel de taxes, d'après le titre (None pour les autres)."""
+    text = normalize(title)
+    if "DEBARRAS" in text:
+        return KIND_GARAGE_SALE
+    if "SAPIN" in text and ("COLLECTE" in text or "RAMASSAGE" in text):
+        return KIND_TREES
+    if "COMPOST" in text and "DISTRIBUTION" in text:
+        return KIND_COMPOST
+    if "VERSEMENT" in text and "TAXES MUNICIPALES" in text:
+        return KIND_TAX_REMINDER
+    return None
+
+
 _BOX_RE = re.compile(
     r"<span>\s*(\d{1,2})\s*</span>(?:&nbsp;|\s)*([^<]*?)\s*</h2>.*?"
     r"<h5>\s*<a[^>]*?href=\"([^\"]*)\"[^>]*>(.*?)</a>",
@@ -141,7 +163,9 @@ KIND_TAX_PAYMENT = "versement_taxes"
 KIND_TAX_MAILING = "envoi_taxes"
 KIND_DOG_LICENCE = "licence_chien"
 
-_INSTALLMENT_RE = re.compile(r"\b(\d)\s*(?:ER|E|EME|IEME)\s+VERSEMENT\s*:\s*(.*\d{4})")
+_INSTALLMENT_RE = re.compile(r"\b(\d)\s*(?:ER|E|EME|IEME)\s*VERSEMENT\s*:\s*(.*?\d{4})")
+_ORDINAL_RE = re.compile(r"\b(\d)\s*(?:ER|E|EME|IEME)\s*VERSEMENT\b")
+_SCHOOL_MAILING_RE = re.compile(r"MISE A LA POSTE DU COMPTE DE TAXE SCOLAIRE[^:]*:\s*(.*?\d{4})")
 _MAILING_RE = re.compile(r"MISE A LA POSTE DES COMPTES DE TAXES\s*:\s*(.*\d{4})")
 
 
@@ -167,6 +191,54 @@ def parse_taxes(page: str, url: str | None) -> list[CityEvent]:
     if not any(event.kind == KIND_TAX_PAYMENT for event in events):
         raise ValueError("La page des taxes n'a pas de date de versement")
     return sorted(events, key=lambda event: event.day)
+
+
+def tax_reminders(events: list[CityEvent]) -> list[CityEvent]:
+    """Les rappels de versements du calendrier, en échéances (« Taxes municipales : 2e versement »)."""
+    found: list[CityEvent] = []
+    for event in events:
+        if title_kind(event.title) != KIND_TAX_REMINDER:
+            continue
+        match = _ORDINAL_RE.search(normalize(event.title))
+        title = (
+            f"Taxes municipales : {_ordinal(int(match[1]))} versement"
+            if match
+            else "Taxes municipales : versement"
+        )
+        found.append(CityEvent(event.day, title, event.url, KIND_TAX_PAYMENT))
+    return found
+
+
+def merge_tax_events(page: list[CityEvent], reminders: list[CityEvent]) -> list[CityEvent]:
+    """Les échéances de la page, plus celles du calendrier que la page n'a pas (même jour, même versement)."""
+    days = {event.day for event in page if event.kind == KIND_TAX_PAYMENT}
+    merged = [*page, *(event for event in reminders if event.day not in days)]
+    return sorted(merged, key=lambda event: event.day)
+
+
+# Taxe scolaire : Centre de services scolaire des Affluents (pas la Ville).
+
+KIND_SCHOOL_TAX_PAYMENT = "versement_taxe_scolaire"
+KIND_SCHOOL_TAX_MAILING = "envoi_taxe_scolaire"
+
+
+def parse_school_taxes(page: str, url: str | None) -> list[CityEvent]:
+    """Échéances et envoi du compte, sur la page Taxe scolaire du Centre de services scolaire."""
+    events: list[CityEvent] = []
+    for line in html_to_text(page).split("\n"):
+        text = normalize(line)
+        if match := _INSTALLMENT_RE.search(text):
+            day = parse_french_date(match[2])
+            if day is not None:
+                title = f"Taxe scolaire : {_ordinal(int(match[1]))} versement"
+                events.append(CityEvent(day, title, url, KIND_SCHOOL_TAX_PAYMENT))
+        elif match := _SCHOOL_MAILING_RE.search(text):
+            day = parse_french_date(match[1])
+            if day is not None:
+                events.append(CityEvent(day, "Taxe scolaire : envoi du compte", url, KIND_SCHOOL_TAX_MAILING))
+    if not any(event.kind == KIND_SCHOOL_TAX_PAYMENT for event in events):
+        raise ValueError("La page de la taxe scolaire n'a pas de date de versement")
+    return sorted(set(events), key=lambda event: (event.day, event.title))
 
 
 def dog_licence_events(year: int, url: str | None) -> list[CityEvent]:
@@ -806,3 +878,42 @@ def parse_rinks(layers: dict[int, Any]) -> list[Rink]:
             )
         )
     return rinks
+
+
+# Avis publics.
+
+
+@dataclass(frozen=True)
+class PublicNotice:
+    """Un avis public de la Ville (un PDF)."""
+
+    day: date
+    title: str
+    url: str | None
+
+    def as_dict(self) -> dict[str, Any]:
+        """Pour les attributs."""
+        return {"date": self.day.isoformat(), "titre": self.title, "lien": self.url}
+
+
+_NOTICE_RE = re.compile(r"<li[^>]*>\s*<a[^>]*href=\"([^\"]*)\"[^>]*>(.*?)</a>", re.S)
+_ISO_DAY_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})\s*\|\s*(.*)")
+
+
+def parse_public_notices(page: str) -> list[PublicNotice]:
+    """Les avis publics de la page Avis publics, du plus récent au plus ancien."""
+    if "Avis publics publi" not in page:
+        raise ValueError("La page des avis publics n'a pas la liste des avis")
+    notices: list[PublicNotice] = []
+    for match in _NOTICE_RE.finditer(page):
+        text = clean_text(match[2])
+        found = _ISO_DAY_RE.search(text)
+        if found is None:
+            continue
+        try:
+            day = date(int(found[1]), int(found[2]), int(found[3]))
+        except ValueError:
+            continue
+        title = found[4].strip().replace(" | ", " : ")
+        notices.append(PublicNotice(day, title, html.unescape(match[1]) or None))
+    return sorted(notices, key=lambda notice: notice.day, reverse=True)

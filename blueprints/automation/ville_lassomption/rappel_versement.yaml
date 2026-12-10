@@ -1,0 +1,61 @@
+blueprint:
+  name: Ville de L'Assomption - rappel de versement de taxes
+  description: >-
+    Un rappel quelques jours avant un versement de taxes municipales ou de taxe scolaire.
+    Choisissez le capteur « Jours avant le prochain versement » de l'appareil Taxes municipales
+    ou Taxe scolaire, le nombre de jours avant l'échéance, l'heure et quoi faire (par exemple une
+    notification). Dans les actions, {{ titre }} donne le versement (« Taxes municipales : 2e versement »)
+    et {{ jour }} la date (« mercredi 22 avril 2026 »).
+  domain: automation
+  source_url: https://github.com/marc3k18/ha-ville-lassomption/blob/main/blueprints/automation/ville_lassomption/rappel_versement.yaml
+  author: marc3k18
+  homeassistant:
+    min_version: 2025.1.0
+  input:
+    capteur:
+      name: Capteur des jours avant le prochain versement
+      description: Taxes municipales ou Taxe scolaire, « Jours avant le prochain versement ».
+      selector:
+        entity:
+          filter:
+            - integration: ville_lassomption
+              domain: sensor
+              device_class: duration
+    jours:
+      name: Jours avant l'échéance
+      description: 0 pour le jour même.
+      default: 7
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: jours
+          mode: box
+    heure:
+      name: Heure du rappel
+      default: "09:00:00"
+      selector:
+        time: {}
+    actions:
+      name: Actions
+      description: Quoi faire, par exemple envoyer une notification au téléphone.
+      selector:
+        action: {}
+
+mode: single
+
+variables:
+  capteur: !input capteur
+  jours: !input jours
+  titre: "{{ state_attr(capteur, 'titre') }}"
+  jour: "{{ state_attr(capteur, 'jour') }}"
+
+triggers:
+  - trigger: time
+    at: !input heure
+
+conditions:
+  - condition: template
+    value_template: "{{ states(capteur) | int(-1) == jours | int }}"
+
+actions: !input actions

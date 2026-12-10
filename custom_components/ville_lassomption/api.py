@@ -20,13 +20,16 @@ from .city import (
     CityEvent,
     EcoparcHours,
     NewsItem,
+    PublicNotice,
     Rink,
     parse_alerts,
     parse_beach,
     parse_calendar,
     parse_ecoparc,
     parse_news,
+    parse_public_notices,
     parse_rinks,
+    parse_school_taxes,
     parse_taxes,
     sector_found,
 )
@@ -45,6 +48,7 @@ from .const import (
     LIBRARY_CATEGORIES,
     NEWS_URL,
     POPUP_URL,
+    PUBLIC_NOTICES_URL,
     RAW_MAX_LENGTH,
     REQUEST_TIMEOUT,
     RESULT_BAD_ANSWER,
@@ -55,6 +59,7 @@ from .const import (
     RESULT_UNREACHABLE,
     RINK_LAYERS,
     RINKS_URL,
+    SCHOOL_TAX_URL,
     SECTOR_LAYERS,
     SECTORS_URL,
     TAXES_URL,
@@ -308,6 +313,26 @@ class VilleLAssomptionClient:
         except ValueError as err:
             raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
         return events, timer.reading(RESULT_OK)
+
+    async def async_read_school_taxes(self) -> tuple[list[CityEvent], Reading]:
+        """Lit les échéances de la taxe scolaire (Centre de services scolaire des Affluents)."""
+        timer = _Timer()
+        body = await self._fetch(timer, SCHOOL_TAX_URL)
+        try:
+            events = parse_school_taxes(body, SCHOOL_TAX_URL)
+        except ValueError as err:
+            raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
+        return events, timer.reading(RESULT_OK)
+
+    async def async_read_public_notices(self) -> tuple[list[PublicNotice], Reading]:
+        """Lit la liste des avis publics."""
+        timer = _Timer()
+        body = await self._fetch(timer, PUBLIC_NOTICES_URL)
+        try:
+            notices = parse_public_notices(body)
+        except ValueError as err:
+            raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
+        return notices, timer.reading(RESULT_OK)
 
     async def async_read_alerts(
         self, home: tuple[float, float] | None, tz: tzinfo

@@ -21,6 +21,9 @@ ECOPARC_URL = (
 NEWS_URL = f"{BASE_URL}nouvelles/"
 TAXES_URL = f"{BASE_URL}paiement-taxes/"
 DOG_LICENCE_URL = f"{BASE_URL}licence-chiens/"
+PUBLIC_NOTICES_URL = f"{BASE_URL}avis-publics/"
+# Taxe scolaire : Centre de services scolaire des Affluents (pas la Ville).
+SCHOOL_TAX_URL = "https://cssda.gouv.qc.ca/citoyens/taxe-scolaire/"
 
 # Données publiques de la Ville sur ArcGIS (cartes Info-Travaux, secteurs de collecte, patinoires).
 ARCGIS_URL = "https://services9.arcgis.com/hcaJWZHFtN5aFHXa/arcgis/rest/services/"
@@ -44,6 +47,8 @@ TAXES_INTERVAL = timedelta(hours=12)
 BEACH_INTERVAL = timedelta(hours=1)
 CATEGORIES_INTERVAL = timedelta(hours=12)
 ECOPARC_INTERVAL = timedelta(hours=24)
+PUBLIC_NOTICES_INTERVAL = timedelta(hours=3)
+SCHOOL_TAX_INTERVAL = timedelta(hours=24)
 REQUEST_TIMEOUT = 20
 
 # Le calendrier est lu du mois passé jusqu'au premier mois vide, sans dépasser cette limite.
@@ -87,6 +92,9 @@ CONF_LIBRARY = "bibliotheque"
 CONF_WATERING = "arrosage"
 CONF_ECOPARC = "ecoparc"
 CONF_WATER_METER = "compteur_eau"
+CONF_SEASONAL = "evenements_saisonniers"
+CONF_PUBLIC_NOTICES = "avis_publics"
+CONF_SCHOOL_TAX = "taxe_scolaire"
 GROUP_DEFAULTS = {
     CONF_PARKING: True,
     CONF_COLLECTIONS: True,
@@ -101,6 +109,9 @@ GROUP_DEFAULTS = {
     CONF_WATERING: False,
     CONF_ECOPARC: False,
     CONF_WATER_METER: False,
+    CONF_SEASONAL: True,
+    CONF_PUBLIC_NOTICES: True,
+    CONF_SCHOOL_TAX: False,
 }
 SECTOR_EAST = "est"
 SECTOR_WEST = "ouest"
@@ -118,6 +129,8 @@ SOURCE_TAXES = "taxes"
 SOURCE_BEACH = "plage"
 SOURCE_CATEGORIES = "categories"
 SOURCE_ECOPARC = "ecoparc"
+SOURCE_PUBLIC_NOTICES = "avis_publics"
+SOURCE_SCHOOL_TAX = "taxe_scolaire"
 
 # Résultat de la dernière lecture du site (capteur de diagnostic).
 RESULT_OK = "ok"
@@ -165,3 +178,9 @@ DEVICE_WATERING = "arrosage_{system}"
 DEVICE_ECOPARC = "ecoparc"
 DEVICE_WATER_METER = "compteur_eau"
 DEVICE_COLLECTION = "collecte_{kind}"
+DEVICE_SEASONAL = "evenements_saisonniers"
+DEVICE_PUBLIC_NOTICES = "avis_publics"
+DEVICE_SCHOOL_TAX = "taxe_scolaire"
+
+# Nombre d'avis publics gardés dans l'attribut de la liste.
+MAX_LISTED_NOTICES = 10

@@ -16,17 +16,23 @@ from homeassistant.util import dt as dt_util
 
 from .api import CalendarData, Reading, VilleLAssomptionClient, VilleLAssomptionError
 from .city import (
+    KIND_SCHOOL_TAX_PAYMENT,
     KIND_TAX_PAYMENT,
     SECTOR_KINDS,
+    TITLE_KINDS,
     WATERING_HOURS,
     Alert,
     Beach,
     CityEvent,
     EcoparcHours,
     NewsItem,
+    PublicNotice,
     Rink,
     in_watering_season,
+    merge_tax_events,
     next_watering_period,
+    tax_reminders,
+    title_kind,
     watering_ban,
     watering_day,
     watering_periods,
@@ -45,9 +51,11 @@ from .const import (
     ISSUE_BAD_ANSWER,
     ISSUE_STALE_CACHE,
     NEWS_INTERVAL,
+    PUBLIC_NOTICES_INTERVAL,
     RESULT_BAD_ANSWER,
     RESULT_CACHE,
     RINKS_INTERVAL,
+    SCHOOL_TAX_INTERVAL,
     SOURCE_ALERTS,
     SOURCE_BEACH,
     SOURCE_CALENDAR,
@@ -55,7 +63,9 @@ from .const import (
     SOURCE_ECOPARC,
     SOURCE_NEWS,
     SOURCE_PARKING,
+    SOURCE_PUBLIC_NOTICES,
     SOURCE_RINKS,
+    SOURCE_SCHOOL_TAX,
     SOURCE_TAXES,
     TAXES_INTERVAL,
     UPDATE_INTERVAL,
@@ -238,9 +248,15 @@ class CalendarCoordinator(SourceCoordinator[CalendarData]):
         return self.data is not None and (kind not in SECTOR_KINDS or self.sector is not None)
 
     def events(self, kind: str) -> list[CityEvent]:
-        """Les événements de ce type, pour le secteur choisi."""
+        """Les événements de ce type, pour le secteur choisi.
+
+        Les événements saisonniers et les rappels de taxes sont repérés par leur titre : ils restent
+        aussi dans les activités.
+        """
         if self.data is None:
             return []
+        if kind in TITLE_KINDS:
+            return [event for event in self.data.events if title_kind(event.title) == kind]
         return [event for event in self.data.events if event.kind == kind and event.applies_to(self.sector)]
 
     def next_event(self, kind: str, today: date) -> CityEvent | None:
@@ -348,7 +364,64 @@ class NewsCoordinator(SourceCoordinator[NewsItem]):
 
 
 class TaxesCoordinator(SourceCoordinator[list[CityEvent]]):
-    """Lit les échéances des taxes municipales deux fois par jour."""
+    """Lit les échéances des taxes municipales deux fois par jour.
+
+    Le calendrier de la Ville, s'il est lu, donne une deuxième source : ses rappels de versements
+    complètent la page Paiement de taxes (dates de l'année publiées dans le calendrier avant la page,
+    ou page illisible).
+    """
+
+    payment_kind = KIND_TAX_PAYMENT
+    source_name = SOURCE_TAXES
+    source_interval = TAXES_INTERVAL
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: VilleLAssomptionConfigEntry,
+        client: VilleLAssomptionClient,
+        calendar: CalendarCoordinator | None = None,
+    ) -> None:
+        """Prépare le coordinateur."""
+        super().__init__(hass, entry, client, self.source_name, self.source_interval)
+        self.calendar = calendar
+
+    async def _async_fetch(self) -> tuple[list[CityEvent], Reading]:
+        """Va chercher les échéances."""
+        return await self.client.async_read_taxes()
+
+    @property
+    def has_data(self) -> bool:
+        """Vrai dès qu'une des deux sources a été lue."""
+        return self.data is not None or (self.calendar is not None and self.calendar.data is not None)
+
+    def events(self) -> list[CityEvent]:
+        """Les échéances de la page, complétées par les rappels du calendrier."""
+        reminders = tax_reminders(self.calendar.data.events) if self.calendar and self.calendar.data else []
+        return merge_tax_events(list(self.data or []), reminders)
+
+    def next_payment(self, today: date) -> CityEvent | None:
+        """Le prochain versement, aujourd'hui compris."""
+        return next(
+            (e for e in self.events() if e.kind == self.payment_kind and e.day >= today),
+            None,
+        )
+
+
+class SchoolTaxCoordinator(TaxesCoordinator):
+    """Lit les échéances de la taxe scolaire (Centre de services scolaire des Affluents) une fois par jour."""
+
+    payment_kind = KIND_SCHOOL_TAX_PAYMENT
+    source_name = SOURCE_SCHOOL_TAX
+    source_interval = SCHOOL_TAX_INTERVAL
+
+    async def _async_fetch(self) -> tuple[list[CityEvent], Reading]:
+        """Va chercher les échéances."""
+        return await self.client.async_read_school_taxes()
+
+
+class PublicNoticesCoordinator(SourceCoordinator[list[PublicNotice]]):
+    """Lit la liste des avis publics de la Ville aux 3 heures."""
 
     def __init__(
         self,
@@ -357,18 +430,11 @@ class TaxesCoordinator(SourceCoordinator[list[CityEvent]]):
         client: VilleLAssomptionClient,
     ) -> None:
         """Prépare le coordinateur."""
-        super().__init__(hass, entry, client, SOURCE_TAXES, TAXES_INTERVAL)
+        super().__init__(hass, entry, client, SOURCE_PUBLIC_NOTICES, PUBLIC_NOTICES_INTERVAL)
 
-    async def _async_fetch(self) -> tuple[list[CityEvent], Reading]:
-        """Va chercher les échéances."""
-        return await self.client.async_read_taxes()
-
-    def next_payment(self, today: date) -> CityEvent | None:
-        """Le prochain versement, aujourd'hui compris."""
-        return next(
-            (e for e in self.data or [] if e.kind == KIND_TAX_PAYMENT and e.day >= today),
-            None,
-        )
+    async def _async_fetch(self) -> tuple[list[PublicNotice], Reading]:
+        """Va chercher les avis."""
+        return await self.client.async_read_public_notices()
 
 
 class BeachCoordinator(SourceCoordinator[Beach]):
@@ -502,6 +568,8 @@ class VilleLAssomptionData:
     beach: BeachCoordinator | None = None
     categories: CategoriesCoordinator | None = None
     ecoparc: EcoparcCoordinator | None = None
+    public_notices: PublicNoticesCoordinator | None = None
+    school_tax: SchoolTaxCoordinator | None = None
     # Une règle par système d'arrosage (boyau, gicleurs).
     watering: dict[str, WateringRule] | None = None
     # L'appareil technique, parent des appareils des groupes.
@@ -525,5 +593,7 @@ class VilleLAssomptionData:
             self.beach,
             self.categories,
             self.ecoparc,
+            self.public_notices,
+            self.school_tax,
         ]
         return [source for source in found if source is not None]

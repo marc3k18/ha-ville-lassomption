@@ -291,6 +291,39 @@
             "name": "Page de la MRC"
           }
         }
+      },
+      "vente_debarras_aujourd_hui": {
+        "name": "Ventes-débarras aujourd'hui",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "collecte_sapins_aujourd_hui": {
+        "name": "Collecte des sapins aujourd'hui",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
+      },
+      "distribution_compost_aujourd_hui": {
+        "name": "Distribution de compost aujourd'hui",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Titre"
+          }
+        }
       }
     },
     "sensor": {
@@ -765,6 +798,15 @@
           },
           "compteur_eau": {
             "name": "Lecture du compteur d'eau"
+          },
+          "evenements_saisonniers": {
+            "name": "Événements saisonniers"
+          },
+          "avis_publics": {
+            "name": "Avis publics"
+          },
+          "taxe_scolaire": {
+            "name": "Taxe scolaire"
           }
         }
       },
@@ -919,6 +961,141 @@
             "name": "Page de la Ville"
           }
         }
+      },
+      "prochain_vente_debarras": {
+        "name": "Ventes-débarras dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "secteur": {
+            "name": "Secteur"
+          }
+        }
+      },
+      "prochain_collecte_sapins": {
+        "name": "Collecte des sapins dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "secteur": {
+            "name": "Secteur"
+          }
+        }
+      },
+      "prochain_distribution_compost": {
+        "name": "Distribution de compost dans",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "secteur": {
+            "name": "Secteur"
+          }
+        }
+      },
+      "dernier_avis_public": {
+        "name": "Dernier avis public",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "lien": {
+            "name": "Lien"
+          },
+          "avis": {
+            "name": "Avis"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "prochain_versement_taxe_scolaire": {
+        "name": "Jours avant le prochain versement",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Jour"
+          },
+          "titre": {
+            "name": "Titre"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "derniere_lecture_avis_publics": {
+        "name": "Dernière lecture (avis publics)"
+      },
+      "resultat_lecture_avis_publics": {
+        "name": "Résultat de la dernière lecture (avis publics)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
+      },
+      "derniere_lecture_taxe_scolaire": {
+        "name": "Dernière lecture (taxe scolaire)"
+      },
+      "resultat_lecture_taxe_scolaire": {
+        "name": "Résultat de la dernière lecture (taxe scolaire)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, rien de publié",
+          "injoignable": "Site injoignable",
+          "erreur_http": "Erreur HTTP",
+          "reponse_illisible": "Réponse illisible",
+          "cache": "Copie locale (site injoignable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Erreur"
+          },
+          "code_http": {
+            "name": "Code HTTP"
+          },
+          "duree_ms": {
+            "name": "Durée (ms)"
+          }
+        }
       }
     },
     "button": {
@@ -989,6 +1166,18 @@
       },
       "arrosage_calendrier": {
         "name": "Arrosage des pelouses"
+      },
+      "calendrier_vente_debarras": {
+        "name": "Ventes-débarras"
+      },
+      "calendrier_collecte_sapins": {
+        "name": "Collecte des sapins"
+      },
+      "calendrier_distribution_compost": {
+        "name": "Distribution de compost"
+      },
+      "calendrier_taxe_scolaire": {
+        "name": "Taxe scolaire"
       }
     },
     "event": {
@@ -1071,7 +1260,10 @@
           "arrosage": "Arrosage des pelouses",
           "ecoparc": "Heures de l'écoparc de la MRC",
           "numero_civique": "Numéro civique de la maison",
-          "compteur_eau": "Rappels de la lecture du compteur d'eau"
+          "compteur_eau": "Rappels de la lecture du compteur d'eau",
+          "evenements_saisonniers": "Événements saisonniers (ventes-débarras, sapins, compost)",
+          "avis_publics": "Avis publics",
+          "taxe_scolaire": "Taxe scolaire (centre de services scolaire, pas la Ville)"
         },
         "data_description": {
           "stationnement": "État du stationnement de nuit dans la rue et avis de la page d'accueil, lus aux 15 minutes.",
@@ -1080,7 +1272,7 @@
           "conseil_activites": "Séances du conseil, activités de la Ville, et un calendrier par catégorie (sport et loisirs, culturel, cour municipale, autres). Les catégories sont lues aux 12 heures, pour le mois en cours et les deux suivants.",
           "nouvelles": "La plus récente nouvelle de la Ville, lue chaque heure.",
           "patinoires": "Un capteur par patinoire extérieure (ouverte ou fermée).",
-          "taxes": "Un calendrier des versements et de l'envoi des comptes, et le nombre de jours avant le prochain versement.",
+          "taxes": "Un calendrier des versements et de l'envoi des comptes, et le nombre de jours avant le prochain versement. Les rappels de versements du calendrier de la Ville complètent la page Paiement de taxes.",
           "licence_chien": "Un calendrier : renouvellement le 1er janvier, dernier jour au prix normal avant le 1er mars. Règle fixe de la Ville, rien n'est lu.",
           "plage": "État de la plage, qualité de l'eau et baignade surveillée, écrits par la Ville l'été. Hors saison, rien n'est publié et les capteurs restent vides.",
           "secteur": "Utile aux collectes seulement. Les déchets et les encombrants sont ramassés par secteur. Il est trouvé à partir de l'adresse de la maison quand c'est possible.",
@@ -1089,7 +1281,10 @@
           "arrosage": "Arrosage des pelouses : un appareil pour le boyau ou tourniquet (6 h à 8 h et 19 h à 22 h) et un pour les gicleurs automatiques (6 h à 8 h et 22 h à minuit), chacun avec permis maintenant, permis aujourd'hui, prochaine période et calendrier, selon la règle de la Ville (1er mai au 15 septembre, jours pairs ou impairs). Une interdiction temporaire annoncée dans l'avis de la page d'accueil ou la dernière nouvelle est prise en compte.",
           "ecoparc": "Écoparc ouvert, prochaine ouverture et calendrier des heures, lus une fois par jour sur le site de la MRC.",
           "numero_civique": "Utile à l'arrosage seulement : un numéro pair arrose les jours pairs, un numéro impair les jours impairs.",
-          "compteur_eau": "Un calendrier et un capteur : demande de lecture annuelle vers le 15 juillet, à retourner dans les 30 jours. Règle de la Ville, rien n'est lu."
+          "compteur_eau": "Un calendrier et un capteur : demande de lecture annuelle vers le 15 juillet, à retourner dans les 30 jours. Règle de la Ville, rien n'est lu.",
+          "evenements_saisonniers": "Ventes-débarras, collecte des sapins naturels et distribution de compost, repérées dans le calendrier de la Ville : pour chacun, un calendrier, le nombre de jours avant le prochain et « aujourd'hui ».",
+          "avis_publics": "Le plus récent avis public de la Ville (consultations, règlements, dérogations mineures), lu aux 3 heures, avec les avis récents en attribut.",
+          "taxe_scolaire": "Versements et envoi du compte de taxe scolaire, lus une fois par jour sur le site du Centre de services scolaire des Affluents (pas la Ville). Un calendrier et le nombre de jours avant le prochain versement."
         }
       }
     }
@@ -1162,6 +1357,15 @@
     },
     "arrosage_gicleurs": {
       "name": "Arrosage par gicleurs"
+    },
+    "evenements_saisonniers": {
+      "name": "Événements saisonniers"
+    },
+    "avis_publics": {
+      "name": "Avis publics"
+    },
+    "taxe_scolaire": {
+      "name": "Taxe scolaire"
     }
   }
 }
