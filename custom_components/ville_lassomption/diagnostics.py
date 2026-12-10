@@ -48,5 +48,9 @@ async def async_get_config_entry_diagnostics(
         ),
         "alerts": [asdict(alert) for alert in data.alerts.data or []] if data.alerts else None,
         "news": asdict(data.news.data) if data.news and data.news.data else None,
-        "taxes": [asdict(event) for event in data.taxes.data or []] if data.taxes else None,
+        "taxes": [asdict(event) for event in data.taxes.events()] if data.taxes else None,
+        "school_tax": [asdict(event) for event in data.school_tax.events()] if data.school_tax else None,
+        "public_notices": (
+            [asdict(notice) for notice in data.public_notices.data or []] if data.public_notices else None
+        ),
     }

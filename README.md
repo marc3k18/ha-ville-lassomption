@@ -17,12 +17,14 @@ Les données publiques de la Ville de L'Assomption (Québec) dans Home Assistant
   loisirs, culturel, cour municipale, autres);
 - les **alertes Info-Travaux** (bris d'aqueduc, avis d'ébullition, travaux, rues fermées), avec une
   alerte « près de chez moi »;
-- la **dernière nouvelle** publiée par la Ville;
-- les échéances des **taxes municipales**;
+- la **dernière nouvelle** et le dernier **avis public** publiés par la Ville;
+- les **ventes-débarras**, la **collecte des sapins** et la **distribution de compost**;
+- les échéances des **taxes municipales**, avec un plan d'automatisation prêt à importer pour le rappel;
 - un **résumé du jour**, prêt pour une notification ou une annonce vocale;
 - en option : les **patinoires extérieures**, la **plage du parc Léo-Jacques**, les calendriers de la
   **bibliothèque**, l'**arrosage des pelouses** au boyau et par gicleurs (permis maintenant ou non), les heures de
-  l'**écoparc** de la MRC, et des rappels pour la **licence de chien** et la **lecture du compteur d'eau**.
+  l'**écoparc** de la MRC, les échéances de la **taxe scolaire** (Centre de services scolaire des
+  Affluents), et des rappels pour la **licence de chien** et la **lecture du compteur d'eau**.
 
 Chaque groupe s'active ou se désactive dans les options : un groupe désactivé n'a aucune entité et
 son site n'est pas lu.
@@ -66,8 +68,10 @@ Chaque groupe a son propre appareil, rattaché à l'appareil **Ville de L'Assomp
 | Alertes Info-Travaux | Les alertes et l'événement Nouvelle alerte. |
 | Calendriers de la Ville | Séances du conseil, activités et un calendrier par catégorie. |
 | Nouvelles de la Ville | Dernière nouvelle. |
+| Avis publics | Dernier avis public. |
+| Événements saisonniers | Ventes-débarras, collecte des sapins, distribution de compost : calendrier, Aujourd'hui, Jours avant le prochain. |
 | Taxes municipales | Le calendrier et Jours avant le prochain versement. |
-| Bibliothèque, Arrosage au boyau, Arrosage par gicleurs, Écoparc, Compteur d'eau, Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
+| Taxe scolaire, Bibliothèque, Arrosage au boyau, Arrosage par gicleurs, Écoparc, Compteur d'eau, Licence pour chien, Patinoires extérieures, Plage du parc Léo-Jacques | Seulement quand l'option est activée. |
 
 Le nom d'une entité commence par le nom de son appareil : « Collecte : recyclage Demain ». Une
 installation existante garde ses entity_id; seuls les noms affichés changent.
@@ -103,6 +107,31 @@ les mêmes pour toute la ville.
 | `calendar` Sport et loisirs, Culturel, Cour municipale, Autres événements | Un calendrier par catégorie du [calendrier de la Ville](https://www.ville.lassomption.qc.ca/calendrier/), pour le mois en cours et les deux suivants. |
 | `sensor` Dernière nouvelle | Appareil Nouvelles de la Ville. Le titre de la dernière nouvelle. Attributs : le texte au complet, la date et le lien. |
 
+### Événements saisonniers
+
+Repérés par leur titre dans le [calendrier de la Ville](https://www.ville.lassomption.qc.ca/calendrier/) :
+les **ventes-débarras** (en général un week-end en mai et un en septembre), la **collecte des sapins
+naturels** (janvier) et la **distribution de compost** (journée de l'environnement, en mai). Ces dates
+restent aussi dans le calendrier Activités de la Ville.
+
+| Entité | Description |
+| --- | --- |
+| `calendar` Ventes-débarras, Collecte des sapins, Distribution de compost | Les dates publiées. |
+| `sensor` … dans | Nombre de jours avant la prochaine date : 0 aujourd'hui. Attributs : date, jour en toutes lettres, titre. |
+| `binary_sensor` … aujourd'hui | Allumé toute la journée quand c'est aujourd'hui. |
+
+La Ville publie ces dates quelques semaines d'avance : avant, les capteurs sont vides.
+
+### Avis publics
+
+La liste vient de la page [Avis publics](https://www.ville.lassomption.qc.ca/avis-publics/) de la Ville,
+lue aux 3 heures (consultations, promulgations de règlements, dérogations mineures, séances
+extraordinaires).
+
+| Entité | Description |
+| --- | --- |
+| `sensor` Dernier avis public | Le titre du plus récent avis. Attributs : date, lien du PDF, les 10 avis les plus récents, page. |
+
 ### Bibliothèque (option)
 
 Un calendrier par catégorie du [calendrier de la bibliothèque](https://www.ville.lassomption.qc.ca/calendrier-des-activites-bibliotheque/) :
@@ -126,12 +155,44 @@ Les alertes viennent de la carte [Info-Travaux](https://bit.ly/Info-travauxVLA) 
 ### Taxes municipales
 
 Les dates viennent de la page [Paiement de taxes](https://www.ville.lassomption.qc.ca/paiement-taxes/)
-de la Ville.
+de la Ville. Les rappels « Ne versement du compte de taxes municipales » du calendrier de la Ville
+complètent la page : une échéance qui n'est que dans le calendrier est ajoutée, et si la page ne
+répond pas, le calendrier suffit.
 
 | Entité | Description |
 | --- | --- |
 | `calendar` Taxes municipales | Les échéances des versements et l'envoi des comptes. |
 | `sensor` Jours avant le prochain versement | Nombre de jours avant le prochain versement : 0 aujourd'hui. Attributs : date, jour en toutes lettres, titre, page. Vide tant que la Ville n'a pas publié les dates de l'année. |
+
+La Ville n'envoie **aucun avis de rappel** pour les versements 2, 3 et 4 : le plan d'automatisation
+[Rappel de versement](#rappel-de-versement-plan-dautomatisation) s'en charge.
+
+### Taxe scolaire (option)
+
+La taxe scolaire n'est pas perçue par la Ville, mais par le **Centre de services scolaire des
+Affluents**. Les dates viennent de sa page [Taxe scolaire](https://cssda.gouv.qc.ca/citoyens/taxe-scolaire/),
+lue une fois par jour. L'option est désactivée par défaut.
+
+| Entité | Description |
+| --- | --- |
+| `calendar` Taxe scolaire | L'envoi du compte (août) et les versements (septembre, et décembre pour les comptes de 300 $ et plus). |
+| `sensor` Jours avant le prochain versement | Comme pour les taxes municipales. |
+
+### Rappel de versement (plan d'automatisation)
+
+[![Importer le plan d'automatisation dans Home Assistant.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmarc3k18%2Fha-ville-lassomption%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fville_lassomption%2Frappel_versement.yaml)
+
+Le plan [rappel_versement.yaml](blueprints/automation/ville_lassomption/rappel_versement.yaml) crée en
+quelques clics un rappel avant un versement :
+
+1. Choisir le bouton ci-dessus, puis **Aperçu** et **Importer le plan**.
+2. **Paramètres > Automatisations et scènes > Plans > Ville de L'Assomption - rappel de versement de
+   taxes**, puis **Créer une automatisation**.
+3. Choisir le capteur « Jours avant le prochain versement » (Taxes municipales ou Taxe scolaire), le
+   nombre de jours avant l'échéance (7 par défaut), l'heure et l'action, par exemple une notification
+   au téléphone. Dans le message, `{{ titre }}` donne le versement et `{{ jour }}` la date.
+
+Pour les deux taxes, créer deux automatisations à partir du même plan.
 
 ### Licence pour chien (option)
 
@@ -214,8 +275,9 @@ n'est lu.
 
 Le capteur **Résumé du jour** (appareil Ville de L'Assomption) assemble ce qui compte aujourd'hui,
 selon les groupes activés : stationnement de la nuit, collectes d'aujourd'hui et de demain (sinon la
-prochaine), alertes près de chez vous, séance du conseil, versement de taxes dans les 7 jours, arrosage,
-écoparc, plage, licence pour chien et compteur d'eau. Il est refait à minuit, à 6 h et à chaque
+prochaine), alertes près de chez vous, séance du conseil, versement de taxes municipales ou de taxe
+scolaire dans les 7 jours, vente-débarras, collecte des sapins ou distribution de compost aujourd'hui ou
+demain, arrosage, écoparc, plage, licence pour chien et compteur d'eau. Il est refait à minuit, à 6 h et à chaque
 nouvelle lecture.
 
 - État : le nombre de sujets (ex. « 4 sujets aujourd'hui »).
@@ -248,8 +310,8 @@ HTTP, etc.) viennent avec le groupe Stationnement de nuit.
 | `sensor` Résultat de la dernière lecture | OK avis trouvé, OK aucun avis, site injoignable, erreur HTTP, réponse illisible ou copie locale (le site n'a pas répondu). Attribut : le message d'erreur. |
 | `sensor` Code HTTP | Le code HTTP de la dernière réponse (200 quand tout va bien). |
 | `sensor` Durée de la lecture | En millisecondes. Désactivé par défaut. |
-| `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles, patinoires et taxes. Attributs du résultat : erreur, code HTTP, durée. |
-| `sensor` Dernière lecture et Résultat de la lecture, pour la plage, les calendriers par catégorie et l'écoparc | Quand le groupe est activé. |
+| `sensor` Dernière lecture et Résultat de la lecture, pour chaque autre source | Calendrier, alertes, nouvelles, avis publics, patinoires et taxes. Attributs du résultat : erreur, code HTTP, durée. |
+| `sensor` Dernière lecture et Résultat de la lecture, pour la plage, les calendriers par catégorie, l'écoparc et la taxe scolaire | Quand le groupe est activé. |
 | `sensor` Groupes activés | Le nombre de groupes activés. Attributs : chaque groupe, activé ou non. |
 | `button` Lire maintenant | Relit toutes les sources sans attendre. |
 
@@ -261,14 +323,16 @@ contiennent aussi la réponse brute du site et le détail de chaque source.
 | Source | Fréquence |
 | --- | --- |
 | Avis de stationnement | Aux 15 minutes, et à 16 h 31, juste après la publication de l'avis du soir. |
-| Calendrier (collectes, conseil, activités) | Aux 12 heures. À minuit, « demain » devient « aujourd'hui » sans nouvelle lecture. |
+| Calendrier (collectes, conseil, activités, événements saisonniers, rappels de taxes) | Aux 12 heures. À minuit, « demain » devient « aujourd'hui » sans nouvelle lecture. |
 | Alertes Info-Travaux | Aux 15 minutes. |
 | Dernière nouvelle | Chaque heure. |
+| Avis publics | Aux 3 heures. |
 | Patinoires | Aux 30 minutes. |
 | Taxes municipales | Aux 12 heures. |
 | Plage | Chaque heure. |
 | Calendriers par catégorie (Ville et bibliothèque) | Aux 12 heures. |
 | Écoparc | Une fois par jour. |
+| Taxe scolaire | Une fois par jour. |
 
 À minuit et à 6 h, l'état du stationnement est recalculé à la seconde près. Si une source ne répond
 pas, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
@@ -300,8 +364,11 @@ Options (**Paramètres > Appareils et services > Ville de L'Assomption > Configu
 | Alertes Info-Travaux | Activé | Alertes, alerte près de chez moi et événement Nouvelle alerte. |
 | Calendriers de la Ville | Activé | Séances du conseil, activités et calendriers par catégorie. |
 | Dernière nouvelle | Activé | Le capteur Dernière nouvelle. |
+| Avis publics | Activé | Le capteur Dernier avis public. |
+| Événements saisonniers | Activé | Ventes-débarras, collecte des sapins et distribution de compost. |
 | Patinoires extérieures | Désactivé | Un capteur par patinoire. |
 | Taxes municipales | Activé | Le calendrier et le capteur des taxes. |
+| Taxe scolaire | Désactivé | Le calendrier et le capteur de la taxe scolaire (Centre de services scolaire des Affluents). |
 | Rappels de la licence pour chien | Désactivé | Le calendrier Licence pour chien. |
 | Plage du parc Léo-Jacques | Désactivé | État, qualité de l'eau et surveillance (l'été). |
 | Calendriers de la bibliothèque | Désactivé | Un calendrier par catégorie de la bibliothèque. |
@@ -322,7 +389,9 @@ alerte apparaît dans **Paramètres > Réparations** : choisir le secteur dans l
 
 - Recevoir une notification en fin d'après-midi quand le stationnement est permis cette nuit.
 - Rappeler de sortir le bac la veille de la collecte (« Collecte : recyclage Demain »).
-- Rappeler un versement de taxes une semaine avant l'échéance.
+- Rappeler un versement de taxes municipales ou de taxe scolaire une semaine avant l'échéance.
+- Savoir quand les ventes-débarras sont permises, ou quand mettre le sapin au chemin.
+- Être averti d'un nouvel avis public (consultation, dérogation mineure près de chez soi).
 - Être averti d'un bris d'aqueduc ou d'un avis d'ébullition près de chez soi.
 - Afficher les collectes et les séances du conseil dans la carte calendrier d'un tableau de bord.
 - Recevoir le résumé du jour chaque matin, ou l'entendre sur un haut-parleur.
@@ -393,19 +462,21 @@ actions:
       message: "{{ trigger.to_state.attributes.texte }}"
 ```
 
+Pour le rappel des taxes, le plus simple est le plan [Rappel de versement](#rappel-de-versement-plan-dautomatisation).
+
 ```yaml
-alias: Taxes municipales - rappel
+alias: Nouvel avis public
 triggers:
-  - trigger: numeric_state
-    entity_id: sensor.taxes_municipales_jours_avant_le_prochain_versement
-    below: 8
-conditions: []
+  - trigger: state
+    entity_id: sensor.avis_publics_dernier_avis_public
+conditions:
+  - condition: template
+    value_template: "{{ trigger.from_state.state not in ['unknown', 'unavailable'] }}"
 actions:
   - action: notify.notify
     data:
-      message: >-
-        {{ state_attr('sensor.taxes_municipales_jours_avant_le_prochain_versement', 'titre') }}
-        le {{ state_attr('sensor.taxes_municipales_jours_avant_le_prochain_versement', 'jour') }}.
+      title: Avis public de la Ville
+      message: "{{ trigger.to_state.state }} : {{ trigger.to_state.attributes.lien }}"
 ```
 
 ```yaml
@@ -442,7 +513,9 @@ actions:
 - Les collectes viennent du calendrier publié par la Ville. Une date changée à la dernière minute
   apparaît à la lecture suivante (aux 12 heures, ou avec **Lire maintenant**).
 - Les dates des taxes sont publiées une fois par année, en général en janvier. Avant, le capteur
-  du prochain versement est vide.
+  du prochain versement est vide. Celles de la taxe scolaire le sont en août.
+- Les événements saisonniers sont repérés par mots dans les titres du calendrier (« vente-débarras »,
+  « collecte de sapins », « distribution de compost ») : un titre écrit autrement n'est pas vu.
 - Les calendriers par catégorie couvrent le mois en cours et les deux suivants.
 - L'interdiction temporaire d'arrosage est repérée par mots dans l'avis et la dernière nouvelle : une
   annonce faite ailleurs (réseaux sociaux, carte Info-Travaux) n'est pas vue.

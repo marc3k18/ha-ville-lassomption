@@ -18,6 +18,7 @@ from custom_components.ville_lassomption.city import (
     Beach,
     CityEvent,
     NewsItem,
+    PublicNotice,
     Rink,
     parse_ecoparc,
 )
@@ -52,7 +53,18 @@ CALENDAR = CalendarData(
         CityEvent(date(2026, 12, 8), "Collecte des déchets (secteur OUEST)", PAGE, "dechets", "ouest"),
         CityEvent(date(2026, 12, 8), "Séance ordinaire du conseil", None, "conseil"),
         CityEvent(date(2026, 12, 12), "Marché de Noël", None, "activites"),
+        CityEvent(
+            date(2027, 1, 9), "Collecte de sapins naturels par le Club du Cégep - 15 $", None, "activites"
+        ),
         CityEvent(date(2027, 1, 14), "Collecte des matières recyclables", PAGE, "recyclage"),
+        CityEvent(
+            date(2027, 2, 24), "Rappel - 1er versement du compte de taxes municipales", None, "activites"
+        ),
+        CityEvent(date(2027, 5, 22), "Vente-débarras gratuite", None, "activites"),
+        CityEvent(date(2027, 5, 23), "Vente-débarras gratuite", None, "activites"),
+        CityEvent(
+            date(2027, 6, 30), "Rappel - 4e versement du compte de taxes municipales", None, "activites"
+        ),
     ),
     first_month=date(2026, 11, 1),
     last_month=date(2027, 12, 1),
@@ -127,6 +139,22 @@ BEACH = Beach(
     updated="1er septembre - 14 h 59",
     text="État de la plage : Accessible",
 )
+SCHOOL_TAX_PAGE = "https://cssda.gouv.qc.ca/citoyens/taxe-scolaire/"
+SCHOOL_TAX = [
+    CityEvent(date(2026, 8, 10), "Taxe scolaire : envoi du compte", SCHOOL_TAX_PAGE, "envoi_taxe_scolaire"),
+    CityEvent(date(2026, 9, 10), "Taxe scolaire : 1er versement", SCHOOL_TAX_PAGE, "versement_taxe_scolaire"),
+    CityEvent(date(2026, 12, 9), "Taxe scolaire : 2e versement", SCHOOL_TAX_PAGE, "versement_taxe_scolaire"),
+]
+NOTICES_FILE = "https://www.ville.lassomption.qc.ca/download.php?filename="
+PUBLIC_NOTICES = [
+    PublicNotice(
+        date(2026, 12, 2),
+        "Assemblée publique de consultation : Règlement 300-82-2026",
+        f"{NOTICES_FILE}a.pdf",
+    ),
+    PublicNotice(date(2026, 11, 18), "Dérogations mineures - décembre 2026", f"{NOTICES_FILE}b.pdf"),
+]
+
 EMPTY_BEACH = Beach(None, None, None, None, None, None, None)
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -171,6 +199,8 @@ def mock_sources() -> Generator[SimpleNamespace]:
         patch(f"{API}.async_read_categories", AsyncMock(return_value=(CATEGORIES, OK))) as categories,
         patch(f"{API}.async_read_ecoparc", AsyncMock(return_value=(ECOPARC, OK))) as ecoparc,
         patch(f"{API}.async_find_sector", AsyncMock(return_value="est")) as sector,
+        patch(f"{API}.async_read_school_taxes", AsyncMock(return_value=(SCHOOL_TAX, OK))) as school_tax,
+        patch(f"{API}.async_read_public_notices", AsyncMock(return_value=(PUBLIC_NOTICES, OK))) as notices,
     ):
         yield SimpleNamespace(
             calendar=calendar,
@@ -182,6 +212,8 @@ def mock_sources() -> Generator[SimpleNamespace]:
             categories=categories,
             ecoparc=ecoparc,
             sector=sector,
+            school_tax=school_tax,
+            public_notices=notices,
         )
 
 

@@ -291,6 +291,39 @@
             "name": "MRC page"
           }
         }
+      },
+      "vente_debarras_aujourd_hui": {
+        "name": "Garage sales today",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "collecte_sapins_aujourd_hui": {
+        "name": "Christmas tree collection today",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
+      },
+      "distribution_compost_aujourd_hui": {
+        "name": "Compost distribution today",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "titre": {
+            "name": "Title"
+          }
+        }
       }
     },
     "sensor": {
@@ -765,6 +798,15 @@
           },
           "compteur_eau": {
             "name": "Water meter reading"
+          },
+          "evenements_saisonniers": {
+            "name": "Seasonal events"
+          },
+          "avis_publics": {
+            "name": "Public notices"
+          },
+          "taxe_scolaire": {
+            "name": "School tax"
           }
         }
       },
@@ -919,6 +961,141 @@
             "name": "City page"
           }
         }
+      },
+      "prochain_vente_debarras": {
+        "name": "Garage sales: days until next",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "secteur": {
+            "name": "Sector"
+          }
+        }
+      },
+      "prochain_collecte_sapins": {
+        "name": "Christmas tree collection: days until next",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "secteur": {
+            "name": "Sector"
+          }
+        }
+      },
+      "prochain_distribution_compost": {
+        "name": "Compost distribution: days until next",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "secteur": {
+            "name": "Sector"
+          }
+        }
+      },
+      "dernier_avis_public": {
+        "name": "Latest public notice",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "lien": {
+            "name": "Link"
+          },
+          "avis": {
+            "name": "Notices"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "prochain_versement_taxe_scolaire": {
+        "name": "Days until next payment",
+        "state_attributes": {
+          "date": {
+            "name": "Date"
+          },
+          "jour": {
+            "name": "Day"
+          },
+          "titre": {
+            "name": "Title"
+          },
+          "page": {
+            "name": "Page"
+          }
+        }
+      },
+      "derniere_lecture_avis_publics": {
+        "name": "Last read (public notices)"
+      },
+      "resultat_lecture_avis_publics": {
+        "name": "Last read result (public notices)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
+      },
+      "derniere_lecture_taxe_scolaire": {
+        "name": "Last read (school tax)"
+      },
+      "resultat_lecture_taxe_scolaire": {
+        "name": "Last read result (school tax)",
+        "state": {
+          "ok": "OK",
+          "aucun_avis": "OK, nothing published",
+          "injoignable": "Site unreachable",
+          "erreur_http": "HTTP error",
+          "reponse_illisible": "Unreadable answer",
+          "cache": "Local copy (site unreachable)"
+        },
+        "state_attributes": {
+          "erreur": {
+            "name": "Error"
+          },
+          "code_http": {
+            "name": "HTTP code"
+          },
+          "duree_ms": {
+            "name": "Duration (ms)"
+          }
+        }
       }
     },
     "button": {
@@ -989,6 +1166,18 @@
       },
       "arrosage_calendrier": {
         "name": "Lawn watering"
+      },
+      "calendrier_vente_debarras": {
+        "name": "Garage sales"
+      },
+      "calendrier_collecte_sapins": {
+        "name": "Christmas tree collection"
+      },
+      "calendrier_distribution_compost": {
+        "name": "Compost distribution"
+      },
+      "calendrier_taxe_scolaire": {
+        "name": "School tax"
       }
     },
     "event": {
@@ -1071,7 +1260,10 @@
           "arrosage": "Lawn watering",
           "ecoparc": "MRC ecoparc hours",
           "numero_civique": "House civic number",
-          "compteur_eau": "Water meter reading reminders"
+          "compteur_eau": "Water meter reading reminders",
+          "evenements_saisonniers": "Seasonal events (garage sales, Christmas trees, compost)",
+          "avis_publics": "Public notices",
+          "taxe_scolaire": "School tax (school service centre, not the City)"
         },
         "data_description": {
           "stationnement": "Night street parking status and home page notice, read every 15 minutes.",
@@ -1080,7 +1272,7 @@
           "conseil_activites": "Council meetings, city activities, and one calendar per category (sports and recreation, culture, municipal court, other). Categories are read every 12 hours, for the current month and the next two.",
           "nouvelles": "The city's latest news, read every hour.",
           "patinoires": "One sensor per outdoor rink (open or closed).",
-          "taxes": "A calendar of the payments and of the bill mailing, and the days before the next payment.",
+          "taxes": "A calendar of the payments and of the bill mailing, and the days before the next payment. The payment reminders of the City calendar complete the Tax payment page.",
           "licence_chien": "A calendar: renewal on January 1, last day at the regular price before March 1. Fixed city rule, nothing is read.",
           "plage": "Beach status, water quality and supervised swimming, written by the city in summer. Off season nothing is published and the sensors stay empty.",
           "secteur": "Used by collections only. Garbage and bulky items are collected by sector. It is found from your home address when possible.",
@@ -1089,7 +1281,10 @@
           "arrosage": "Lawn watering: one device for hose or sprinkler (6 to 8 AM and 7 to 10 PM) and one for automatic sprinklers (6 to 8 AM and 10 PM to midnight), each with allowed now, allowed today, next period and calendar, from the City's rule (May 1 to September 15, even or odd days). A temporary ban announced in the home page notice or the latest news is taken into account.",
           "ecoparc": "Ecoparc open, next opening and opening hours calendar, read once a day from the MRC website.",
           "numero_civique": "Used for watering only: an even number waters on even days, an odd number on odd days.",
-          "compteur_eau": "A calendar and a sensor: annual reading request around July 15, to return within 30 days. City rule, nothing is read."
+          "compteur_eau": "A calendar and a sensor: annual reading request around July 15, to return within 30 days. City rule, nothing is read.",
+          "evenements_saisonniers": "Garage sales, Christmas tree collection and compost distribution, found in the City calendar: a calendar, the days before the next one and « today » for each.",
+          "avis_publics": "The latest public notice of the City (consultations, by-laws, minor variances), read every 3 hours, with the recent ones in an attribute.",
+          "taxe_scolaire": "School tax payments and bill mailing, read once a day on the Centre de services scolaire des Affluents website (not the City). A calendar and the days before the next payment."
         }
       }
     }
@@ -1162,6 +1357,15 @@
     },
     "arrosage_gicleurs": {
       "name": "Sprinkler watering"
+    },
+    "evenements_saisonniers": {
+      "name": "Seasonal events"
+    },
+    "avis_publics": {
+      "name": "Public notices"
+    },
+    "taxe_scolaire": {
+      "name": "School tax"
     }
   }
 }

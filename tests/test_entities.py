@@ -276,19 +276,25 @@ async def test_rinks(
         "patinoires",
         "taxes",
         "categories",
+        "avis_publics",
     }
     assert diag["groups"] == [
         "alertes",
+        "avis_publics",
         "collectes",
         "conseil_activites",
+        "evenements_saisonniers",
         "nouvelles",
         "patinoires",
         "stationnement",
         "taxes",
     ]
-    assert len(diag["taxes"]) == 3
+    # Les 3 dates de la page, plus le 4e versement trouvé dans le calendrier.
+    assert len(diag["taxes"]) == 4
+    assert len(diag["public_notices"]) == 2
+    assert diag["school_tax"] is None
     assert diag["sector"] == "est"
-    assert diag["calendar"] == {"first_month": "2026-11-01", "last_month": "2027-12-01", "events": 6}
+    assert diag["calendar"] == {"first_month": "2026-11-01", "last_month": "2027-12-01", "events": 11}
     assert len(diag["alerts"]) == 4
     assert diag["news"]["title"] == "Offre d'emploi"
     assert diag["options"] == {CONF_SECTOR: "est", CONF_RINKS: True}

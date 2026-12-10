@@ -1,4 +1,4 @@
-"""Calendriers : collectes, séances du conseil, activités, taxes municipales et licence pour chien."""
+"""Calendriers : collectes, conseil, activités, événements saisonniers, taxes et rappels fixes."""
 
 from __future__ import annotations
 
@@ -10,7 +10,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .city import COLLECTION_KINDS, CityEvent, dog_licence_events, water_meter_events
+from .city import (
+    COLLECTION_KINDS,
+    KIND_TAX_REMINDER,
+    SEASONAL_KINDS,
+    CityEvent,
+    dog_licence_events,
+    water_meter_events,
+)
 from .const import (
     CONF_DOG_LICENCE,
     CONF_WATER_METER,
@@ -18,6 +25,8 @@ from .const import (
     DEVICE_COLLECTION,
     DEVICE_DOG_LICENCE,
     DEVICE_LIBRARY,
+    DEVICE_SCHOOL_TAX,
+    DEVICE_SEASONAL,
     DEVICE_TAXES,
     DEVICE_WATER_METER,
     DOG_LICENCE_URL,
@@ -45,11 +54,15 @@ async def async_setup_entry(
     data = entry.runtime_data
     entities: list[CalendarEntity] = []
     if data.calendar is not None:
-        entities.extend(CityCalendar(data.calendar, kind) for kind in data.calendar.kinds)
+        entities.extend(
+            CityCalendar(data.calendar, kind) for kind in data.calendar.kinds if kind != KIND_TAX_REMINDER
+        )
     if data.categories is not None:
         entities.extend(CategoryCalendar(data.categories, key) for key in data.categories.keys)
     if data.taxes is not None:
-        entities.append(TaxesCalendar(data.taxes))
+        entities.append(TaxesCalendar(data.taxes, "calendrier_taxes", DEVICE_TAXES))
+    if data.school_tax is not None:
+        entities.append(TaxesCalendar(data.school_tax, "calendrier_taxe_scolaire", DEVICE_SCHOOL_TAX))
     if CONF_DOG_LICENCE in data.groups:
         entities.append(
             RuleCalendar(
@@ -106,6 +119,8 @@ class CityCalendar(KeptDataEntity[CalendarCoordinator], CalendarEntity):
             # Le calendrier porte le nom de son appareil (ex. « Collecte : recyclage »).
             super().__init__(coordinator, f"calendrier_{kind}", device=DEVICE_COLLECTION.format(kind=kind))
             self._attr_name = None
+        elif kind in SEASONAL_KINDS:
+            super().__init__(coordinator, f"calendrier_{kind}", device=DEVICE_SEASONAL)
         else:
             super().__init__(coordinator, f"calendrier_{kind}", device=DEVICE_CITY_CALENDARS)
         self.kind = kind
@@ -149,23 +164,28 @@ class CategoryCalendar(KeptDataEntity[CategoriesCoordinator], CalendarEntity):
 
 
 class TaxesCalendar(KeptDataEntity[TaxesCoordinator], CalendarEntity):
-    """Les échéances des versements de taxes et l'envoi des comptes."""
+    """Les échéances des versements et l'envoi des comptes (taxes municipales ou taxe scolaire)."""
 
-    def __init__(self, coordinator: TaxesCoordinator) -> None:
-        """Prépare le calendrier."""
-        super().__init__(coordinator, "calendrier_taxes", device=DEVICE_TAXES)
+    def __init__(self, coordinator: TaxesCoordinator, key: str, device: str) -> None:
+        """Prépare le calendrier. Il porte le nom de son appareil."""
+        super().__init__(coordinator, key, device=device)
         self._attr_name = None
+
+    @property
+    def available(self) -> bool:
+        """Disponible dès qu'une source des échéances a été lue."""
+        return self.coordinator.has_data
 
     @property
     def event(self) -> CalendarEvent | None:
         """L'échéance d'aujourd'hui, sinon la prochaine."""
-        return _next(self.coordinator.data or [])
+        return _next(self.coordinator.events())
 
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
         """Les échéances entre deux moments."""
-        return _between(self.coordinator.data or [], start_date, end_date)
+        return _between(self.coordinator.events(), start_date, end_date)
 
 
 class RuleCalendar(VilleLAssomptionStaticEntity, CalendarEntity):

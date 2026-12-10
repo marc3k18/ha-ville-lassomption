@@ -10,13 +10,15 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .city import COLLECTION_KINDS, Alert
+from .city import COLLECTION_KINDS, SEASONAL_KINDS, Alert
 from .const import (
     CONF_COLLECTIONS,
+    CONF_SEASONAL,
     DEVICE_ALERTS,
     DEVICE_BEACH,
     DEVICE_COLLECTION,
     DEVICE_PARKING,
+    DEVICE_SEASONAL,
     INFO_TRAVAUX_URL,
 )
 from .coordinator import (
@@ -51,6 +53,11 @@ async def async_setup_entry(
         for kind in COLLECTION_KINDS:
             entities.append(CollectionDayBinarySensor(data.calendar, kind, TODAY))
             entities.append(CollectionDayBinarySensor(data.calendar, kind, TOMORROW))
+    if data.calendar is not None and CONF_SEASONAL in data.groups:
+        entities.extend(
+            CollectionDayBinarySensor(data.calendar, kind, TODAY, f"{kind}_aujourd_hui", DEVICE_SEASONAL)
+            for kind in SEASONAL_KINDS
+        )
     if data.beach is not None:
         entities.append(BeachSupervisedBinarySensor(data.beach))
     if data.watering is not None:
@@ -97,12 +104,23 @@ class SiteReachableBinarySensor(
 
 
 class CollectionDayBinarySensor(KeptDataEntity[CalendarCoordinator], BinarySensorEntity):
-    """Allumé toute la journée quand une collecte de ce type a lieu aujourd'hui (ou demain)."""
+    """Allumé toute la journée quand une collecte ou un événement saisonnier a lieu ce jour-là."""
 
-    def __init__(self, coordinator: CalendarCoordinator, kind: str, offset: int) -> None:
-        """Prépare le capteur binaire."""
+    def __init__(
+        self,
+        coordinator: CalendarCoordinator,
+        kind: str,
+        offset: int,
+        key: str | None = None,
+        device: str | None = None,
+    ) -> None:
+        """Prépare le capteur binaire. Sans clé ni appareil, c'est une collecte."""
         when = "aujourd_hui" if offset == TODAY else "demain"
-        super().__init__(coordinator, f"collecte_{kind}_{when}", device=DEVICE_COLLECTION.format(kind=kind))
+        super().__init__(
+            coordinator,
+            key or f"collecte_{kind}_{when}",
+            device=device or DEVICE_COLLECTION.format(kind=kind),
+        )
         self.kind = kind
         self.offset = offset
 

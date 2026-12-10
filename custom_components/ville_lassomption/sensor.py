@@ -1,4 +1,4 @@
-"""Capteurs : stationnement, avis, collectes, alertes, nouvelles, patinoires, taxes et diagnostic."""
+"""Capteurs : stationnement, avis, collectes, alertes, nouvelles, avis publics, taxes et diagnostic."""
 
 from __future__ import annotations
 
@@ -17,23 +17,30 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .city import COLLECTION_KINDS, RINK_CONDITIONS, WATER_QUALITIES, french_date
+from .city import COLLECTION_KINDS, RINK_CONDITIONS, SEASONAL_KINDS, WATER_QUALITIES, french_date
 from .const import (
     BEACH_PAGE_URL,
     CONF_COLLECTIONS,
+    CONF_SEASONAL,
     CONF_WATER_METER,
     DEVICE_ALERTS,
     DEVICE_BEACH,
     DEVICE_COLLECTION,
     DEVICE_NEWS,
     DEVICE_PARKING,
+    DEVICE_PUBLIC_NOTICES,
     DEVICE_RINKS,
+    DEVICE_SCHOOL_TAX,
+    DEVICE_SEASONAL,
     DEVICE_TAXES,
     GROUP_DEFAULTS,
     INFO_TRAVAUX_URL,
+    MAX_LISTED_NOTICES,
     NEWS_URL,
     PARKING_PAGE_URL,
+    PUBLIC_NOTICES_URL,
     RESULTS,
+    SCHOOL_TAX_URL,
     SOURCE_PARKING,
     TAXES_URL,
 )
@@ -42,6 +49,7 @@ from .coordinator import (
     BeachCoordinator,
     CalendarCoordinator,
     NewsCoordinator,
+    PublicNoticesCoordinator,
     RinksCoordinator,
     SourceCoordinator,
     TaxesCoordinator,
@@ -129,10 +137,9 @@ async def async_setup_entry(
         entities += [AlertCountSensor(data.alerts), LatestAlertSensor(data.alerts)]
     if data.news is not None:
         entities.append(LatestNewsSensor(data.news))
-    if data.calendar is not None and CONF_COLLECTIONS in data.groups:
-        entities.extend(CollectionDaysSensor(data.calendar, kind) for kind in COLLECTION_KINDS)
-    if data.taxes is not None:
-        entities.append(NextTaxPaymentSensor(data.taxes))
+    entities += _date_sensors(entry)
+    if data.public_notices is not None:
+        entities.append(LatestPublicNoticeSensor(data.public_notices))
     if data.beach is not None:
         entities += [BeachStatusSensor(data.beach), BeachWaterQualitySensor(data.beach)]
     if data.watering is not None:
@@ -165,6 +172,28 @@ async def async_setup_entry(
 
         _add_rinks()
         entry.async_on_unload(rinks.async_add_listener(_add_rinks))
+
+
+def _date_sensors(entry: VilleLAssomptionConfigEntry) -> list[SensorEntity]:
+    """Les capteurs « jours avant » : collectes, événements saisonniers et taxes."""
+    data = entry.runtime_data
+    entities: list[SensorEntity] = []
+    if data.calendar is not None and CONF_COLLECTIONS in data.groups:
+        entities.extend(CollectionDaysSensor(data.calendar, kind) for kind in COLLECTION_KINDS)
+    if data.calendar is not None and CONF_SEASONAL in data.groups:
+        entities.extend(
+            CollectionDaysSensor(data.calendar, kind, f"prochain_{kind}", DEVICE_SEASONAL)
+            for kind in SEASONAL_KINDS
+        )
+    if data.taxes is not None:
+        entities.append(NextTaxPaymentSensor(data.taxes, "prochain_versement_taxes", DEVICE_TAXES, TAXES_URL))
+    if data.school_tax is not None:
+        entities.append(
+            NextTaxPaymentSensor(
+                data.school_tax, "prochain_versement_taxe_scolaire", DEVICE_SCHOOL_TAX, SCHOOL_TAX_URL
+            )
+        )
+    return entities
 
 
 def parking_attributes(coordinator: VilleLAssomptionCoordinator) -> dict[str, Any]:
@@ -228,16 +257,20 @@ class NoticeSensor(VilleLAssomptionEntity[VilleLAssomptionCoordinator], SensorEn
 
 
 class CollectionDaysSensor(KeptDataEntity[CalendarCoordinator], SensorEntity):
-    """Nombre de jours avant la prochaine collecte d'un type (0 : aujourd'hui)."""
+    """Nombre de jours avant la prochaine collecte (ou le prochain événement saisonnier) d'un type."""
 
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_native_unit_of_measurement = UnitOfTime.DAYS
     _attr_suggested_display_precision = 0
 
-    def __init__(self, coordinator: CalendarCoordinator, kind: str) -> None:
-        """Prépare le capteur."""
+    def __init__(
+        self, coordinator: CalendarCoordinator, kind: str, key: str | None = None, device: str | None = None
+    ) -> None:
+        """Prépare le capteur. Sans clé ni appareil, c'est une collecte."""
         super().__init__(
-            coordinator, f"prochaine_collecte_{kind}", device=DEVICE_COLLECTION.format(kind=kind)
+            coordinator,
+            key or f"prochaine_collecte_{kind}",
+            device=device or DEVICE_COLLECTION.format(kind=kind),
         )
         self.kind = kind
 
@@ -266,15 +299,21 @@ class CollectionDaysSensor(KeptDataEntity[CalendarCoordinator], SensorEntity):
 
 
 class NextTaxPaymentSensor(KeptDataEntity[TaxesCoordinator], SensorEntity):
-    """Nombre de jours avant le prochain versement de taxes (0 : aujourd'hui)."""
+    """Nombre de jours avant le prochain versement (0 : aujourd'hui), taxes municipales ou scolaire."""
 
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_native_unit_of_measurement = UnitOfTime.DAYS
     _attr_suggested_display_precision = 0
 
-    def __init__(self, coordinator: TaxesCoordinator) -> None:
+    def __init__(self, coordinator: TaxesCoordinator, key: str, device: str, page: str) -> None:
         """Prépare le capteur."""
-        super().__init__(coordinator, "prochain_versement_taxes", device=DEVICE_TAXES)
+        super().__init__(coordinator, key, device=device)
+        self._page = page
+
+    @property
+    def available(self) -> bool:
+        """Disponible dès qu'une source des échéances a été lue."""
+        return self.coordinator.has_data
 
     @property
     def native_value(self) -> int | None:
@@ -291,7 +330,35 @@ class NextTaxPaymentSensor(KeptDataEntity[TaxesCoordinator], SensorEntity):
             "date": event.day.isoformat() if event else None,
             "jour": french_date(event.day) if event else None,
             "titre": event.title if event else None,
-            "page": TAXES_URL,
+            "page": self._page,
+        }
+
+
+class LatestPublicNoticeSensor(KeptDataEntity[PublicNoticesCoordinator], SensorEntity):
+    """Le dernier avis public : le titre en état, la date, le lien et les avis récents en attributs."""
+
+    _unrecorded_attributes = frozenset({"avis"})
+
+    def __init__(self, coordinator: PublicNoticesCoordinator) -> None:
+        """Prépare le capteur."""
+        super().__init__(coordinator, "dernier_avis_public", device=DEVICE_PUBLIC_NOTICES)
+
+    @property
+    def native_value(self) -> str | None:
+        """Titre du dernier avis."""
+        notices = self.coordinator.data
+        return notices[0].title[:MAX_STATE_LENGTH] if notices else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """La date, le lien et la liste des avis récents."""
+        notices = self.coordinator.data or []
+        latest = notices[0] if notices else None
+        return {
+            "date": latest.day.isoformat() if latest else None,
+            "lien": latest.url if latest else None,
+            "avis": [notice.as_dict() for notice in notices[:MAX_LISTED_NOTICES]],
+            "page": PUBLIC_NOTICES_URL,
         }
 
 

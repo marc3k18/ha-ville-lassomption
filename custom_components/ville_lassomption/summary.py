@@ -9,18 +9,22 @@ from homeassistant.util import dt as dt_util
 from .city import (
     COLLECTION_KINDS,
     KIND_BULKY,
+    KIND_COMPOST,
     KIND_COUNCIL,
+    KIND_GARAGE_SALE,
     KIND_GARBAGE,
     KIND_ORGANIC,
     KIND_RECYCLING,
+    KIND_TREES,
     KIND_YARD,
+    SEASONAL_KINDS,
     WEEKDAYS,
     dog_licence_events,
     french_date,
     in_watering_season,
     water_meter_events,
 )
-from .const import CONF_DOG_LICENCE, CONF_WATER_METER, SYSTEM_HOSE, SYSTEM_SPRINKLER
+from .const import CONF_DOG_LICENCE, CONF_SEASONAL, CONF_WATER_METER, SYSTEM_HOSE, SYSTEM_SPRINKLER
 from .coordinator import VilleLAssomptionData, french_time
 
 GREETING = "Bonjour! Voici les nouvelles municipales pour aujourd'hui :"
@@ -37,6 +41,11 @@ COLLECTION_SHORT_NAMES = {
     KIND_ORGANIC: "matières organiques",
     KIND_BULKY: "encombrants",
     KIND_YARD: "gazon et feuilles",
+}
+SEASONAL_NAMES = {
+    KIND_GARAGE_SALE: "Ventes-débarras permises",
+    KIND_TREES: "Collecte des sapins naturels",
+    KIND_COMPOST: "Distribution de compost",
 }
 # Rappels des taxes et de la licence pour chien : à partir de ce nombre de jours avant la date.
 REMINDER_DAYS = 7
@@ -104,11 +113,26 @@ def _city(data: VilleLAssomptionData, today: date) -> list[str]:
 
 
 def _taxes(data: VilleLAssomptionData, today: date) -> list[str]:
-    if data.taxes is None or (event := data.taxes.next_payment(today)) is None:
+    lines: list[str] = []
+    for source in (data.taxes, data.school_tax):
+        if source is None or (event := source.next_payment(today)) is None:
+            continue
+        if (event.day - today).days <= REMINDER_DAYS:
+            lines.append(f"{event.title} {_when(event.day, today)}.")
+    return lines
+
+
+def _seasonal(data: VilleLAssomptionData, today: date) -> list[str]:
+    calendar = data.calendar
+    if calendar is None or calendar.data is None or CONF_SEASONAL not in data.groups:
         return []
-    if (event.day - today).days > REMINDER_DAYS:
-        return []
-    return [f"{event.title} {_when(event.day, today)}."]
+    lines: list[str] = []
+    for kind in SEASONAL_KINDS:
+        # Une phrase par type : aujourd'hui, sinon demain (une vente-débarras dure deux jours).
+        day = next((d for d in (today, today + timedelta(days=1)) if calendar.events_on(kind, d)), None)
+        if day is not None:
+            lines.append(f"{SEASONAL_NAMES[kind]} {_when(day, today)}.")
+    return lines
 
 
 def _watering(data: VilleLAssomptionData, now: datetime, today: date) -> list[str]:
@@ -174,6 +198,7 @@ def daily_summary(data: VilleLAssomptionData, now: datetime | None = None) -> li
         *_alerts(data),
         *_city(data, today),
         *_taxes(data, today),
+        *_seasonal(data, today),
         *_watering(data, now, today),
         *_ecoparc(data, today),
         *_beach(data),

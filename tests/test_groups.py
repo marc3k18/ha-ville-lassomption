@@ -1,5 +1,6 @@
 """Groupes activés dans les options, taxes municipales et licence pour chien."""
 
+from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -21,7 +22,10 @@ from custom_components.ville_lassomption.const import (
     CONF_DOG_LICENCE,
     CONF_NEWS,
     CONF_PARKING,
+    CONF_PUBLIC_NOTICES,
     CONF_RINKS,
+    CONF_SCHOOL_TAX,
+    CONF_SEASONAL,
     CONF_SECTOR,
     DOMAIN,
     GROUP_DEFAULTS,
@@ -32,7 +36,7 @@ from custom_components.ville_lassomption.const import (
 )
 from custom_components.ville_lassomption.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import EMPTY_BEACH, OK_NOTHING, TAXES_PAGE
+from .conftest import CALENDAR, EMPTY_BEACH, OK_NOTHING, SCHOOL_TAX_PAGE, TAXES_PAGE
 from .test_init import TONIGHT, entity_id, setup, tick
 
 DOWN = VilleLAssomptionError(Reading(RESULT_UNREACHABLE, None, None, 20000, "Délai dépassé"))
@@ -96,9 +100,25 @@ async def test_taxes(
     assert state(hass, entry, "sensor", "resultat_lecture_taxes").state == "injoignable"
     assert state(hass, entry, "sensor", "prochain_versement_taxes").state != STATE_UNAVAILABLE
 
-    # Tous les versements passés : rien à annoncer.
+    # Le calendrier de la Ville a un 4e versement que la page n'a pas.
+    found = await events(hass, calendar_id, "2027-06-01T00:00:00-04:00", "2027-08-01T00:00:00-04:00")
+    assert [(event["start"], event["summary"]) for event in found] == [
+        ("2027-06-30", "Taxes municipales : 4e versement")
+    ]
+
+    # Page sans date : les rappels du calendrier suffisent.
     mock_sources.taxes.side_effect = None
     mock_sources.taxes.return_value = ([], mock_sources.taxes.return_value[1])
+    await tick(hass, freezer, timedelta(hours=13))
+    payment = state(hass, entry, "sensor", "prochain_versement_taxes")
+    assert payment.attributes["date"] == "2027-02-24"
+    assert payment.attributes["titre"] == "Taxes municipales : 1er versement"
+
+    # Ni la page ni le calendrier : rien à annoncer.
+    mock_sources.calendar.return_value = (
+        replace(CALENDAR, events=tuple(e for e in CALENDAR.events if "taxes" not in e.title)),
+        mock_sources.calendar.return_value[1],
+    )
     await tick(hass, freezer, timedelta(hours=13))
     assert state(hass, entry, "sensor", "prochain_versement_taxes").state == "unknown"
     assert state(hass, entry, "sensor", "prochain_versement_taxes").attributes["date"] is None
@@ -237,7 +257,11 @@ async def test_disabled_groups_are_removed(
     await hass.async_block_till_done()
 
     after = keys(hass, entry)
-    assert not {key for key in after if "alerte" in key or "nouvelle" in key or "collecte" in key}
+    assert not {
+        key
+        for key in after
+        if "alerte" in key or "nouvelle" in key or ("collecte" in key and "sapins" not in key)
+    }
     assert "calendrier_dechets" not in after
     # Les patinoires, ajoutées à mesure, restent.
     assert {"patinoire_1_1", "patinoire_2_4", "calendrier_conseil", "stationnement_nuit"} <= after
@@ -316,3 +340,83 @@ async def test_beach(
     assert state(hass, entry, "sensor", "plage_qualite_eau").state == "unknown"
     assert state(hass, entry, "binary_sensor", "plage_surveillee").state == "off"
     assert state(hass, entry, "sensor", "resultat_lecture_plage").state == "aucun_avis"
+
+
+@pytest.mark.freeze_time(TONIGHT)
+async def test_seasonal_events(
+    hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace
+) -> None:
+    """Ventes-débarras et collecte des sapins repérées dans le calendrier, sans les retirer des activités."""
+    entry = make_entry(**{CONF_SECTOR: "est"})
+    await setup(hass, entry)
+
+    sale = state(hass, entry, "calendar", "calendrier_vente_debarras")
+    assert sale.attributes["message"] == "Vente-débarras gratuite"
+    assert sale.attributes["start_time"].startswith("2027-05-22")
+    found = await events(hass, sale.entity_id, "2027-05-01T00:00:00-04:00", "2027-06-01T00:00:00-04:00")
+    assert [event["start"] for event in found] == ["2027-05-22", "2027-05-23"]
+
+    trees = state(hass, entry, "sensor", "prochain_collecte_sapins")
+    assert float(trees.state) == 34
+    assert trees.attributes["date"] == "2027-01-09"
+    assert state(hass, entry, "binary_sensor", "collecte_sapins_aujourd_hui").state == "off"
+    assert state(hass, entry, "sensor", "prochain_distribution_compost").state == "unknown"
+
+    # Les mêmes dates restent dans les activités de la Ville.
+    activities = entity_id(hass, entry, "calendar", "calendrier_activites")
+    found = await events(hass, activities, "2027-05-01T00:00:00-04:00", "2027-06-01T00:00:00-04:00")
+    assert len(found) == 2
+
+
+@pytest.mark.freeze_time("2027-05-22T14:00:00+00:00")
+async def test_garage_sale_today(
+    hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace
+) -> None:
+    entry = make_entry(**{CONF_SECTOR: "est"})
+    await setup(hass, entry)
+    assert state(hass, entry, "binary_sensor", "vente_debarras_aujourd_hui").state == "on"
+    summary = state(hass, entry, "sensor", "resume_du_jour")
+    assert "Ventes-débarras permises aujourd'hui." in summary.attributes["texte"]
+
+
+@pytest.mark.freeze_time(TONIGHT)
+async def test_school_tax(hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace) -> None:
+    """Option désactivée par défaut : rien n'est lu; activée, un calendrier et un capteur."""
+    entry = make_entry(**{CONF_SECTOR: "est", CONF_SCHOOL_TAX: True})
+    await setup(hass, entry)
+    payment = state(hass, entry, "sensor", "prochain_versement_taxe_scolaire")
+    assert float(payment.state) == 3
+    assert payment.attributes["titre"] == "Taxe scolaire : 2e versement"
+    assert payment.attributes["page"] == SCHOOL_TAX_PAGE
+    calendar_id = entity_id(hass, entry, "calendar", "calendrier_taxe_scolaire")
+    found = await events(hass, calendar_id, "2026-08-01T00:00:00-04:00", "2026-12-31T00:00:00-05:00")
+    assert [event["start"] for event in found] == ["2026-08-10", "2026-09-10", "2026-12-09"]
+    assert state(hass, entry, "sensor", "resultat_lecture_taxe_scolaire").state == "ok"
+    summary = state(hass, entry, "sensor", "resume_du_jour")
+    assert "Taxe scolaire : 2e versement mercredi." in summary.attributes["texte"]
+
+
+@pytest.mark.freeze_time(TONIGHT)
+async def test_public_notices(
+    hass: HomeAssistant, mock_read: AsyncMock, mock_sources: SimpleNamespace
+) -> None:
+    entry = make_entry(**{CONF_SECTOR: "est"})
+    await setup(hass, entry)
+    notice = state(hass, entry, "sensor", "dernier_avis_public")
+    assert notice.state == "Assemblée publique de consultation : Règlement 300-82-2026"
+    assert notice.attributes["date"] == "2026-12-02"
+    assert notice.attributes["lien"].endswith("a.pdf")
+    assert len(notice.attributes["avis"]) == 2
+    assert state(hass, entry, "sensor", "resultat_lecture_avis_publics").state == "ok"
+    # La taxe scolaire est désactivée par défaut : sa page n'est pas lue.
+    assert mock_sources.school_tax.call_count == 0
+    assert "prochain_versement_taxe_scolaire" not in keys(hass, entry)
+
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_PUBLIC_NOTICES: False, CONF_SEASONAL: False}
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    after = keys(hass, entry)
+    assert "dernier_avis_public" not in after
+    assert not {key for key in after if "debarras" in key or "sapins" in key or "compost" in key}

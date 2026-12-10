@@ -1,6 +1,7 @@
 """Tests de la logique pure : calendrier, nouvelles, alertes et patinoires."""
 
 from datetime import UTC, date, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -8,13 +9,19 @@ import pytest
 from custom_components.ville_lassomption.city import (
     KIND_ACTIVITY,
     KIND_BULKY,
+    KIND_COMPOST,
     KIND_COUNCIL,
     KIND_DOG_LICENCE,
+    KIND_GARAGE_SALE,
     KIND_GARBAGE,
     KIND_ORGANIC,
     KIND_RECYCLING,
+    KIND_SCHOOL_TAX_MAILING,
+    KIND_SCHOOL_TAX_PAYMENT,
     KIND_TAX_MAILING,
     KIND_TAX_PAYMENT,
+    KIND_TAX_REMINDER,
+    KIND_TREES,
     KIND_YARD,
     RINK_CLOSED,
     RINK_OPEN,
@@ -27,18 +34,24 @@ from custom_components.ville_lassomption.city import (
     french_date,
     french_datetime,
     html_to_text,
+    merge_tax_events,
     parse_alerts,
     parse_calendar,
     parse_french_date,
     parse_news,
+    parse_public_notices,
     parse_rinks,
+    parse_school_taxes,
     parse_taxes,
     point_in_rings,
     sector_found,
+    tax_reminders,
+    title_kind,
 )
 
 TZ = ZoneInfo("America/Toronto")
 BASE = "https://www.ville.lassomption.qc.ca/"
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def box(day: str, month: str, title: str, url: str = f"{BASE}page/?") -> str:
@@ -394,3 +407,80 @@ def test_dog_licence_events() -> None:
         (date(2027, 2, 28), KIND_DOG_LICENCE),
     ]
     assert dog_licence_events(2028, None)[1].day == date(2028, 2, 29)
+
+
+@pytest.mark.parametrize(
+    ("title", "kind"),
+    [
+        ("Vente-débarras gratuite", KIND_GARAGE_SALE),
+        ("Collecte de sapins naturels par le Club entrepreneur du Cégep - 15 $", KIND_TREES),
+        ("Journée de l'environnement | Distribution de compost et de paillis", KIND_COMPOST),
+        ("Rappel - 1er versement du compte de taxes municipales", KIND_TAX_REMINDER),
+        ("Collecte des matières organiques (compost)", None),
+        ("Illumination du sapin de Noël", None),
+        ("Marché de Noël", None),
+    ],
+)
+def test_title_kind(title: str, kind: str | None) -> None:
+    assert title_kind(title) == kind
+
+
+def test_calendar_seasonal_titles_stay_activities() -> None:
+    """Classées comme activités : elles restent dans le calendrier des activités."""
+    page = calendar_page(
+        box("23", "Mai", "Vente-débarras gratuite"),
+        box("10", "Janvier", "Collecte de sapins naturels par le Club entrepreneur du Cégep - 15 $"),
+    )
+    assert [event.kind for event in parse_calendar(page, 2026, 5)] == [KIND_ACTIVITY, KIND_ACTIVITY]
+
+
+def test_tax_reminders_and_merge() -> None:
+    calendar = [
+        CityEvent(
+            date(2026, 2, 25), "Rappel - 1er versement du compte de taxes municipales", "c1", KIND_ACTIVITY
+        ),
+        CityEvent(
+            date(2026, 10, 28), "Rappel - 4e versement du compte de taxes municipales", "c4", KIND_ACTIVITY
+        ),
+        CityEvent(date(2026, 3, 1), "Marché", None, KIND_ACTIVITY),
+    ]
+    reminders = tax_reminders(calendar)
+    assert [(event.day, event.title, event.kind) for event in reminders] == [
+        (date(2026, 2, 25), "Taxes municipales : 1er versement", KIND_TAX_PAYMENT),
+        (date(2026, 10, 28), "Taxes municipales : 4e versement", KIND_TAX_PAYMENT),
+    ]
+    merged = merge_tax_events(parse_taxes(TAXES_PAGE, "page"), reminders)
+    # Le 1er versement de la page n'est pas doublé; le 4e vient du calendrier.
+    assert [(event.day, event.url) for event in merged] == [
+        (date(2026, 1, 22), "page"),
+        (date(2026, 2, 25), "page"),
+        (date(2026, 4, 22), "page"),
+        (date(2026, 10, 28), "c4"),
+    ]
+    assert merge_tax_events([], reminders) == reminders
+
+
+def test_parse_school_taxes() -> None:
+    page = (FIXTURES / "taxe_scolaire.html").read_text(encoding="utf-8")
+    events = parse_school_taxes(page, "page")
+    assert [(event.day, event.title, event.kind) for event in events] == [
+        (date(2026, 8, 10), "Taxe scolaire : envoi du compte", KIND_SCHOOL_TAX_MAILING),
+        (date(2026, 9, 10), "Taxe scolaire : 1er versement", KIND_SCHOOL_TAX_PAYMENT),
+        (date(2026, 12, 9), "Taxe scolaire : 2e versement", KIND_SCHOOL_TAX_PAYMENT),
+    ]
+    with pytest.raises(ValueError, match="taxe scolaire"):
+        parse_school_taxes("<p>Pour l'année 2027-2028 : à venir</p>", None)
+
+
+def test_parse_public_notices() -> None:
+    page = (FIXTURES / "avis_publics.html").read_text(encoding="utf-8")
+    notices = parse_public_notices(page)
+    assert [(notice.day, notice.title) for notice in notices] == [
+        (date(2026, 12, 9), "Assemblée publique de consultation : Règlement 300-82-2026"),
+        (date(2026, 11, 18), "Dérogations mineures - décembre 2026"),
+        (date(2026, 11, 16), "Promulgation - règlement 342-2026"),
+    ]
+    assert notices[0].url.endswith("assemblee-publique-consultation-300-82-2026.pdf")
+    assert notices[0].as_dict()["date"] == "2026-12-09"
+    with pytest.raises(ValueError, match="avis publics"):
+        parse_public_notices("<html>Erreur</html>")
