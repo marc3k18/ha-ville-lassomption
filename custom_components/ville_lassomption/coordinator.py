@@ -46,6 +46,7 @@ from .const import (
     CACHE_STALE_AFTER,
     CALENDAR_INTERVAL,
     CATEGORIES_INTERVAL,
+    CONF_MY_CIVIC,
     CONF_RADIUS,
     COUNCIL_INTERVAL,
     DEFAULT_RADIUS,
@@ -516,7 +517,12 @@ class PropertyCoordinator(SourceCoordinator[Property]):
 
     async def _async_fetch(self) -> tuple[Property, Reading]:
         """Va chercher le rôle, le district, la rue et la zone inondable de la maison."""
-        return await self.client.async_read_property(self.hass.config.latitude, self.hass.config.longitude)
+        civic = self.config_entry.options.get(CONF_MY_CIVIC)
+        return await self.client.async_read_property(
+            self.hass.config.latitude,
+            self.hass.config.longitude,
+            int(civic) if isinstance(civic, int | float) else None,
+        )
 
 
 class CouncilCoordinator(SourceCoordinator[Council]):

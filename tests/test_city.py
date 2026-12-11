@@ -41,6 +41,7 @@ from custom_components.ville_lassomption.city import (
     parse_calendar,
     parse_council_videos,
     parse_district,
+    parse_flood_nearby,
     parse_flood_zone,
     parse_french_date,
     parse_news,
@@ -530,6 +531,17 @@ def test_flood_zone_matches_civic_number_and_street() -> None:
     assert not parse_flood_zone(data, 1130, "PARC").in_zone
     assert not parse_flood_zone(data, 130, "SAINT-ETIENNE").in_zone
     assert not parse_flood_zone(data, None, "PARC").in_zone
+    assert found.match == "adresse"
+
+
+def test_flood_zone_nearby() -> None:
+    data = json.loads((FIXTURES / "zone_inondable_parc.json").read_text(encoding="utf-8"))
+    home = (45.820606, -73.456766)
+    found = parse_flood_nearby(data, home, 30)
+    assert found is not None
+    assert (found.address, found.match, found.risk) == ("412 rue des ORMES", "proximite", "Faible")
+    assert parse_flood_nearby(data, home, 5) is None
+    assert parse_flood_nearby({"features": []}, home, 30) is None
 
 
 def test_district_and_assessment() -> None:

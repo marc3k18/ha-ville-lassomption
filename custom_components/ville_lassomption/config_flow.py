@@ -26,6 +26,7 @@ import voluptuous as vol
 from .api import VilleLAssomptionClient, VilleLAssomptionError
 from .const import (
     CONF_CIVIC_PARITY,
+    CONF_MY_CIVIC,
     CONF_RADIUS,
     CONF_SECTOR,
     DEFAULT_RADIUS,
@@ -56,6 +57,9 @@ OPTIONS_SCHEMA = vol.Schema(
             SelectSelectorConfig(
                 options=PARITIES, translation_key=CONF_CIVIC_PARITY, mode=SelectSelectorMode.LIST
             )
+        ),
+        vol.Optional(CONF_MY_CIVIC): NumberSelector(
+            NumberSelectorConfig(min=1, max=99999, step=1, mode=NumberSelectorMode.BOX)
         ),
     }
 )

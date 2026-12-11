@@ -223,12 +223,22 @@ Ce que les cartes publiques de la Ville disent de la maison, trouvé à partir d
 | --- | --- |
 | `sensor` Priorité de déneigement | 1, 2 ou 3 : l'ordre de passage des déneigeuses dans la rue de la maison (1 en premier). Attributs : la rue trouvée, sa distance et la carte. |
 | `sensor` District électoral | Le nom du district. Attributs : numéro, conseiller ou conseillère, son courriel et son téléphone publics, la page de la Ville. |
-| `binary_sensor` Zone inondable | Allumé quand l'adresse de la maison est sur la liste des propriétés en zone inondable de la Ville. Attributs : catégorie de risque, adresse, carte. |
-| `sensor` Valeur au rôle d'évaluation | La valeur de l'immeuble au rôle en vigueur, en $. Attributs : adresse, terrain, bâtiment, valeur au rôle précédent, variation en %, carte. |
+| `binary_sensor` Zone inondable | Allumé quand la maison est sur la liste des propriétés en zone inondable de la Ville. Attributs : catégorie de risque, adresse trouvée, correspondance (`adresse` ou `proximite`), distance en m, carte. |
+| `sensor` Valeur au rôle d'évaluation | La valeur de l'immeuble au rôle en vigueur, en $. Inconnue quand la maison n'a pas sa propre fiche sur la carte publique. Attributs : fiche publique (oui ou non), numéro civique, adresse, terrain, bâtiment, valeur au rôle précédent, variation en %, carte. |
 
 L'adresse de la maison est trouvée au rôle d'évaluation, à partir du lot où se trouve son
-emplacement. Le nom du propriétaire n'est jamais demandé à la carte. Si l'emplacement n'est pas sur
-un lot (au milieu de la rue, par exemple), la zone inondable reste indisponible et la valeur vide.
+emplacement. Le nom du propriétaire n'est jamais demandé à la carte.
+
+La zone inondable est cherchée d'abord par l'adresse (numéro civique et rue). Si l'adresse n'est pas
+sur la liste, le point de la liste le plus proche de la maison compte, à 30 m au plus
+(correspondance `proximite`).
+
+**Maison dans un parc, un condo ou sur un terrain partagé** : le lot au rôle peut être celui du
+terrain commun, avec un autre numéro civique et aucun bâtiment. La valeur au rôle reste alors
+inconnue plutôt que d'afficher celle du terrain commun. Remplir l'option **Mon numéro civique** :
+la zone inondable est alors cherchée avec ce numéro (sans proximité), et la valeur au rôle est celle
+de la fiche de la maison, quand la Ville la publie. Les maisons d'un parc de maisons mobiles n'ont pas
+de fiche sur la carte publique : leur valeur reste inconnue.
 
 ### Plage du parc Léo-Jacques (option)
 
@@ -406,6 +416,7 @@ Options (**Paramètres > Appareils et services > Ville de L'Assomption > Configu
 | Rappels de la lecture du compteur d'eau | Désactivé | Le calendrier et le capteur du compteur d'eau. |
 | Numéro civique de la maison | Pair | Pour l'arrosage : jours pairs ou impairs. |
 | Secteur de collecte | Trouvé | Est ou ouest. Sert aux déchets et aux encombrants. |
+| Mon numéro civique | Vide | Pour Ma propriété : le numéro de la maison quand le rôle donne celui du lot (parc, condo, terrain partagé). |
 | Rayon des alertes | 500 m | Une alerte plus proche allume « Alerte près de chez moi ». |
 
 Quand un groupe est désactivé, ses entités et son appareil sont retirés et sa source n'est plus lue. Le bouton
@@ -559,8 +570,10 @@ actions:
   la dessine, compte aussi.
 - La priorité de déneigement est celle de la rue de l'adresse au rôle quand elle passe à moins de
   150 m, sinon celle de la rue la plus proche. Une maison au coin de deux rues peut tomber sur l'autre.
-- La liste des zones inondables est cherchée par numéro civique et nom de rue, en texte : une adresse
-  écrite autrement par la Ville n'est pas trouvée. La carte de la Ville a toujours raison.
+- La liste des zones inondables est cherchée par numéro civique et nom de rue, en texte, puis par
+  proximité (30 m). Dans une rue où la Ville a placé toutes les adresses au même point, la proximité
+  peut allumer une maison voisine : l'attribut « correspondance » le dit. La carte de la Ville a
+  toujours raison.
 - La valeur au rôle est celle de la carte publiée par la Ville (rôle 2025-2026-2027). Pour un condo,
   c'est la première unité du lot.
 - La vidéo d'une séance paraît sur YouTube le lendemain, en général.

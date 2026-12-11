@@ -55,6 +55,8 @@ ASSESSMENT_URL = f"{ARCGIS_URL}TRE_VariationsRoleUE_2025_v3/FeatureServer/1/quer
 ASSESSMENT_MAP_URL = "https://lassomption.maps.arcgis.com/apps/instant/sidebar/index.html?appid=017f47f005624045b11f345a925233a0"
 # Rues cherchées autour de la maison pour la priorité de déneigement (mètres).
 SNOW_PRIORITY_RADIUS = 150
+# Une maison absente de la liste par son adresse : la plus proche de la liste, à 30 m au plus.
+FLOOD_RADIUS = 30
 # Séances du conseil : ordres du jour (page de la Ville) et vidéos (chaîne YouTube de la Ville).
 COUNCIL_PAGE_URL = f"{BASE_URL}seances-conseil/"
 COUNCIL_VIDEOS_URL = "https://www.youtube.com/feeds/videos.xml?channel_id=UCTq9pUFk55QBC-NPdnpPdxQ"
@@ -120,6 +122,8 @@ CONF_SEASONAL = "evenements_saisonniers"
 CONF_PUBLIC_NOTICES = "avis_publics"
 CONF_SCHOOL_TAX = "taxe_scolaire"
 CONF_PROPERTY = "ma_propriete"
+# Le numéro civique de la maison, quand le lot au rôle en a un autre (parc, condos, terrain partagé).
+CONF_MY_CIVIC = "mon_numero_civique"
 GROUP_DEFAULTS = {
     CONF_PARKING: True,
     CONF_COLLECTIONS: True,

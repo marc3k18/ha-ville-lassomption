@@ -1024,6 +1024,13 @@ class Assessment:
     total: int | None
     previous_total: int | None
     variation_pc: float | None
+    # Faux quand la maison n'a pas sa propre fiche sur la carte publique (parc, terrain partagé).
+    published: bool = True
+
+
+def unpublished_assessment(civic: int | None, street: str | None) -> Assessment:
+    """Une maison sans fiche publique : aucune valeur plutôt que celle du lot partagé."""
+    return Assessment(civic, street, None, None, None, None, None, None, published=False)
 
 
 def _money(value: Any) -> int | None:
@@ -1143,6 +1150,9 @@ class FloodZone:
     in_zone: bool
     risk: str | None
     address: str | None
+    # « adresse » (numéro civique et rue) ou « proximite » (point de la liste le plus proche).
+    match: str | None = None
+    distance_m: float | None = None
 
 
 _CIVIC_RE = re.compile(r"^\s*(\d+)\s+(.*)$")
@@ -1158,11 +1168,34 @@ def parse_flood_zone(data: Any, civic: int | None, street: str | None) -> FloodZ
             continue
         if not _same_street(found[2].split(",")[0], street):
             continue
-        risk = str(attrs.get("CategorieRisque") or "").strip() or None
-        # « 1-Faible » devient « Faible ».
-        risk = re.sub(r"^\d+\s*-\s*", "", risk) if risk else None
-        return FloodZone(True, risk, address.split(",")[0].strip())
+        return FloodZone(True, _flood_risk(attrs), address.split(",")[0].strip(), "adresse")
     return FloodZone(False, None, None)
+
+
+def _flood_risk(attrs: dict[str, Any]) -> str | None:
+    """« 1-Faible » devient « Faible »."""
+    risk = str(attrs.get("CategorieRisque") or "").strip() or None
+    return re.sub(r"^\d+\s*-\s*", "", risk) if risk else None
+
+
+def parse_flood_nearby(data: Any, home: tuple[float, float], radius: float) -> FloodZone | None:
+    """Le point de la liste le plus proche de la maison, à `radius` mètres au plus, ou None."""
+    lat, lon = home
+    scale_x = 111320 * math.cos(math.radians(lat))
+    best: tuple[float, dict[str, Any]] | None = None
+    for feature in _features(data):
+        geometry = feature.get("geometry") or {}
+        x, y = geometry.get("x"), geometry.get("y")
+        if not isinstance(x, int | float) or not isinstance(y, int | float):
+            continue
+        distance = math.hypot((x - lon) * scale_x, (y - lat) * 110574)
+        if distance <= radius and (best is None or distance < best[0]):
+            best = (distance, feature.get("attributes") or {})
+    if best is None:
+        return None
+    distance, attrs = best
+    address = str(attrs.get("Adresse") or "").split(",")[0].strip() or None
+    return FloodZone(True, _flood_risk(attrs), address, "proximite", distance)
 
 
 @dataclass(frozen=True)

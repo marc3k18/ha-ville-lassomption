@@ -334,6 +334,16 @@
           "adresse": {
             "name": "Address"
           },
+          "correspondance": {
+            "name": "Match",
+            "state": {
+              "adresse": "Address",
+              "proximite": "Proximity"
+            }
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
           "carte": {
             "name": "Map"
           }
@@ -1174,6 +1184,12 @@
       "valeur_role": {
         "name": "Assessed value",
         "state_attributes": {
+          "fiche_publique": {
+            "name": "Public record"
+          },
+          "numero_civique": {
+            "name": "Civic number"
+          },
           "adresse": {
             "name": "Address"
           },
@@ -1464,7 +1480,8 @@
           "evenements_saisonniers": "Seasonal events (garage sales, Christmas trees, compost)",
           "avis_publics": "Public notices",
           "taxe_scolaire": "School tax (school service centre, not the City)",
-          "ma_propriete": "My property (snow removal, district, flood zone, property assessment)"
+          "ma_propriete": "My property (snow removal, district, flood zone, property assessment)",
+          "mon_numero_civique": "My civic number (optional)"
         },
         "data_description": {
           "stationnement": "Night street parking status and home page notice, read every 15 minutes. Also the nearest lot where night parking is allowed in winter, read once a day.",
@@ -1486,7 +1503,8 @@
           "evenements_saisonniers": "Garage sales, Christmas tree collection and compost distribution, found in the City calendar: a calendar, the days before the next one and « today » for each.",
           "avis_publics": "The latest public notice of the City (consultations, by-laws, minor variances), read every 3 hours, with the recent ones in an attribute.",
           "taxe_scolaire": "School tax payments and bill mailing, read once a day on the Centre de services scolaire des Affluents website (not the City). A calendar and the days before the next payment.",
-          "ma_propriete": "Found from your home location and read once a week on the City's maps: snow removal priority of your street, electoral district and its councillor, flood zone and value on the assessment roll. The owner's name is never read. Off by default."
+          "ma_propriete": "Found from your home location and read once a week on the City's maps: snow removal priority of your street, electoral district and its councillor, flood zone and value on the assessment roll. The owner's name is never read. Off by default.",
+          "mon_numero_civique": "Used by My property only. Fill it in when the house is in a park, a condo or on a shared lot, and the assessment roll gives the lot's number instead of the house's. Leave empty otherwise."
         }
       }
     }
