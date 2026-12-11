@@ -379,16 +379,20 @@ async def test_read_property(hass: HomeAssistant, aioclient_mock: AiohttpClientM
     queries = [call[1].query for call in aioclient_mock.mock_calls]
     # Le nom du propriétaire n'est jamais demandé.
     assert all("Nom_propri" not in query.get("outFields", "") for query in queries)
-    assert queries[-1]["where"] == "Adresse LIKE '%2501 %'"
+    assert queries[-2]["where"] == "Adresse LIKE '%2501 %'"
+    # Rien par l'adresse : la liste est lue à 30 m autour de la maison.
+    assert queries[-1]["distance"] == "30"
 
-    # Hors de la ville : rien de trouvé, et la liste des zones inondables n'est pas lue.
+    # Hors de la ville : rien de trouvé au rôle, la liste est lue autour du point seulement.
     aioclient_mock.clear_requests()
-    for url in (ASSESSMENT_URL, DISTRICTS_URL, SNOW_PRIORITY_URL):
+    for url in (ASSESSMENT_URL, DISTRICTS_URL, SNOW_PRIORITY_URL, FLOOD_URL):
         aioclient_mock.get(url, json={"features": []})
     found, reading = await client(hass).async_read_property(45.0, -73.0)
     assert reading.result == RESULT_NO_NOTICE
-    assert found.flood is None
-    assert len(aioclient_mock.mock_calls) == 3
+    assert found.flood is not None
+    assert not found.flood.in_zone
+    assert len(aioclient_mock.mock_calls) == 4
+    assert aioclient_mock.mock_calls[-1][1].query["distance"] == "30"
 
     aioclient_mock.clear_requests()
     for url in (ASSESSMENT_URL, DISTRICTS_URL, SNOW_PRIORITY_URL):
@@ -396,6 +400,57 @@ async def test_read_property(hass: HomeAssistant, aioclient_mock: AiohttpClientM
     with pytest.raises(VilleLAssomptionError) as err:
         await client(hass).async_read_property(*HOME)
     assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+async def test_read_property_shared_lot(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Une maison dans un parc : le lot au rôle est celui du parc, sans bâtiment."""
+    aioclient_mock.get(
+        ASSESSMENT_URL,
+        params={"where": "No_civ = 414 AND Nom_voie = 'DES ORMES'"},
+        text=fixture("role_maison_parc.json"),
+    )
+    aioclient_mock.get(
+        ASSESSMENT_URL,
+        params={"where": "No_civ = 999 AND Nom_voie = 'DES ORMES'"},
+        json={"features": []},
+    )
+    aioclient_mock.get(ASSESSMENT_URL, text=fixture("role_lot_partage.json"))
+    aioclient_mock.get(DISTRICTS_URL, text=fixture("district.json"))
+    aioclient_mock.get(SNOW_PRIORITY_URL, text=fixture("priorites_deneigement.json"))
+    aioclient_mock.get(FLOOD_URL, text=fixture("zone_inondable_parc.json"))
+
+    # Sans numéro civique : pas de valeur du parc, et la zone inondable par proximité.
+    found, _ = await client(hass).async_read_property(*HOME)
+    assert found.assessment is not None
+    assert not found.assessment.published
+    assert found.assessment.total is None
+    assert found.flood is not None
+    assert found.flood.in_zone
+    assert (found.flood.match, found.flood.address) == ("proximite", "412 rue des ORMES")
+    assert found.flood.distance_m is not None
+    assert round(found.flood.distance_m) == 10
+    assert found.flood.risk == "Faible"
+
+    # Avec le numéro civique de la maison : sa propre fiche et son adresse dans la liste.
+    found, _ = await client(hass).async_read_property(*HOME, 414)
+    assert found.assessment is not None
+    assert found.assessment.published
+    assert (found.assessment.civic, found.assessment.total) == (414, 115000)
+    assert found.flood is not None
+    assert (found.flood.in_zone, found.flood.match) == (True, "adresse")
+    assert found.flood.address == "414 rue des ORMES"
+
+    # Un numéro sans fiche publique ni place dans la liste : inconnu et hors zone, sans proximité.
+    before = len(aioclient_mock.mock_calls)
+    found, _ = await client(hass).async_read_property(*HOME, 999)
+    assert found.assessment is not None
+    assert not found.assessment.published
+    assert found.assessment.civic == 999
+    assert found.flood is not None
+    assert not found.flood.in_zone
+    flood_calls = [call for call in aioclient_mock.mock_calls[before:] if "Zone" in str(call[1])]
+    assert flood_calls
+    assert all("distance" not in call[1].query for call in flood_calls)
 
 
 async def test_read_council(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

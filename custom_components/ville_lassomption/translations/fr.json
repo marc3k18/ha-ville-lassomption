@@ -334,6 +334,16 @@
           "adresse": {
             "name": "Adresse"
           },
+          "correspondance": {
+            "name": "Correspondance",
+            "state": {
+              "adresse": "Adresse",
+              "proximite": "Proximité"
+            }
+          },
+          "distance_m": {
+            "name": "Distance (m)"
+          },
           "carte": {
             "name": "Carte"
           }
@@ -1174,6 +1184,12 @@
       "valeur_role": {
         "name": "Valeur au rôle d'évaluation",
         "state_attributes": {
+          "fiche_publique": {
+            "name": "Fiche publique"
+          },
+          "numero_civique": {
+            "name": "Numéro civique"
+          },
           "adresse": {
             "name": "Adresse"
           },
@@ -1464,7 +1480,8 @@
           "evenements_saisonniers": "Événements saisonniers (ventes-débarras, sapins, compost)",
           "avis_publics": "Avis publics",
           "taxe_scolaire": "Taxe scolaire (centre de services scolaire, pas la Ville)",
-          "ma_propriete": "Ma propriété (déneigement, district, zone inondable, rôle d'évaluation)"
+          "ma_propriete": "Ma propriété (déneigement, district, zone inondable, rôle d'évaluation)",
+          "mon_numero_civique": "Mon numéro civique (facultatif)"
         },
         "data_description": {
           "stationnement": "État du stationnement de nuit dans la rue et avis de la page d'accueil, lus aux 15 minutes. Aussi le stationnement permis la nuit l'hiver le plus proche, lu une fois par jour.",
@@ -1486,7 +1503,8 @@
           "evenements_saisonniers": "Ventes-débarras, collecte des sapins naturels et distribution de compost, repérées dans le calendrier de la Ville : pour chacun, un calendrier, le nombre de jours avant le prochain et « aujourd'hui ».",
           "avis_publics": "Le plus récent avis public de la Ville (consultations, règlements, dérogations mineures), lu aux 3 heures, avec les avis récents en attribut.",
           "taxe_scolaire": "Versements et envoi du compte de taxe scolaire, lus une fois par jour sur le site du Centre de services scolaire des Affluents (pas la Ville). Un calendrier et le nombre de jours avant le prochain versement.",
-          "ma_propriete": "Trouvés à partir de la position de la maison et lus une fois par semaine sur les cartes de la Ville : priorité de déneigement de la rue, district électoral et son élu, zone inondable et valeur au rôle d'évaluation. Le nom du propriétaire n'est jamais lu. Désactivé par défaut."
+          "ma_propriete": "Trouvés à partir de la position de la maison et lus une fois par semaine sur les cartes de la Ville : priorité de déneigement de la rue, district électoral et son élu, zone inondable et valeur au rôle d'évaluation. Le nom du propriétaire n'est jamais lu. Désactivé par défaut.",
+          "mon_numero_civique": "Utile à Ma propriété seulement. À remplir quand la maison est dans un parc, un condo ou sur un terrain partagé, et que le rôle donne le numéro du lot plutôt que le sien. Laisser vide sinon."
         }
       }
     }

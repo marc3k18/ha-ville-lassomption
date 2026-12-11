@@ -16,10 +16,12 @@ from .cache import ResponseCache, cache_key
 from .city import (
     ALERT_FIELDS,
     Alert,
+    Assessment,
     Beach,
     CityEvent,
     Council,
     EcoparcHours,
+    FloodZone,
     NewsItem,
     Property,
     PublicNotice,
@@ -33,6 +35,7 @@ from .city import (
     parse_council_videos,
     parse_district,
     parse_ecoparc,
+    parse_flood_nearby,
     parse_flood_zone,
     parse_news,
     parse_pond_rink,
@@ -43,6 +46,7 @@ from .city import (
     parse_taxes,
     parse_winter_lots,
     sector_found,
+    unpublished_assessment,
 )
 from .const import (
     ALERT_ZONES_URL,
@@ -59,6 +63,7 @@ from .const import (
     COUNCIL_VIDEOS_URL,
     DISTRICTS_URL,
     ECOPARC_URL,
+    FLOOD_RADIUS,
     FLOOD_URL,
     LIBRARY_CALENDAR_URL,
     LIBRARY_CATEGORIES,
@@ -85,6 +90,9 @@ from .const import (
     WINTER_LOTS_URL,
 )
 from .parser import Notice, parse_response
+
+# Le nom du propriétaire (Nom_propri) n'est jamais demandé.
+ASSESSMENT_FIELDS = "No_civ,Nom_voie,Adresse_im,T_pre,B_pre,Imm_pre,Imm_vig,PCT"
 
 
 @dataclass(frozen=True)
@@ -421,8 +429,13 @@ class VilleLAssomptionClient:
             raise timer.bad_answer(err) from err
         return lots, timer.reading(RESULT_OK)
 
-    async def async_read_property(self, latitude: float, longitude: float) -> tuple[Property, Reading]:
-        """Lit ce que les cartes disent de la maison. Le nom du propriétaire n'est jamais demandé."""
+    async def async_read_property(
+        self, latitude: float, longitude: float, my_civic: int | None = None
+    ) -> tuple[Property, Reading]:
+        """Lit ce que les cartes disent de la maison. Le nom du propriétaire n'est jamais demandé.
+
+        `my_civic` est le numéro civique de la maison, quand le lot au rôle en a un autre.
+        """
         timer = _Timer()
         point = {
             "geometry": f"{longitude},{latitude}",
@@ -431,11 +444,7 @@ class VilleLAssomptionClient:
             "spatialRel": "esriSpatialRelIntersects",
             "returnGeometry": "false",
         }
-        role = await self._fetch_json(
-            timer,
-            ASSESSMENT_URL,
-            {**point, "outFields": "No_civ,Nom_voie,Adresse_im,T_pre,B_pre,Imm_pre,Imm_vig,PCT"},
-        )
+        role = await self._fetch_json(timer, ASSESSMENT_URL, {**point, "outFields": ASSESSMENT_FIELDS})
         district = await self._fetch_json(
             timer, DISTRICTS_URL, {**point, "outFields": "NODISTRICT,District,CONSEILLER,Courriel,Telephone"}
         )
@@ -454,31 +463,94 @@ class VilleLAssomptionClient:
             },
         )
         try:
-            assessment = parse_assessment(role)
+            lot = parse_assessment(role)
             found_district = parse_district(district)
-            street = assessment.street if assessment else None
+            street = lot.street if lot else None
             snow = parse_snow_priority(streets, (latitude, longitude), street)
         except ValueError as err:
             raise timer.bad_answer(err) from err
-        flood = None
-        if assessment is not None and assessment.civic is not None:
-            # La liste des zones inondables n'a que des adresses en texte : cherche par numéro civique.
+        assessment = await self._house_assessment(timer, lot, my_civic)
+        civic = my_civic if my_civic is not None else (lot.civic if lot else None)
+        flood = await self._flood_zone(timer, (latitude, longitude), civic, street, nearby=my_civic is None)
+        found = Property(assessment, found_district, snow, flood)
+        nothing = lot is None and found_district is None and snow is None
+        return found, timer.reading(RESULT_NO_NOTICE if nothing else RESULT_OK)
+
+    async def _house_assessment(
+        self, timer: _Timer, lot: Assessment | None, my_civic: int | None
+    ) -> Assessment | None:
+        """La fiche de la maison elle-même, jamais celle d'un lot partagé (parc, terrain commun)."""
+        if my_civic is None or (lot is not None and lot.civic == my_civic):
+            if lot is not None and lot.building == 0:
+                # Le point tombe sur un terrain sans bâtiment : la maison n'a pas sa fiche publique.
+                return unpublished_assessment(None, lot.street)
+            return lot
+        street = lot.street if lot else None
+        if not street:
+            return unpublished_assessment(my_civic, None)
+        quoted = street.replace("'", "''")
+        listed = await self._fetch_json(
+            timer,
+            ASSESSMENT_URL,
+            {
+                "where": f"No_civ = {int(my_civic)} AND Nom_voie = '{quoted}'",
+                "outFields": ASSESSMENT_FIELDS,
+                "returnGeometry": "false",
+            },
+        )
+        try:
+            house = parse_assessment(listed)
+        except ValueError as err:
+            raise timer.bad_answer(err) from err
+        return house or unpublished_assessment(my_civic, street)
+
+    async def _flood_zone(
+        self,
+        timer: _Timer,
+        home: tuple[float, float],
+        civic: int | None,
+        street: str | None,
+        *,
+        nearby: bool,
+    ) -> FloodZone:
+        """La maison sur la liste des zones inondables : par son adresse, sinon par proximité."""
+        flood = FloodZone(False, None, None)
+        if civic is not None and street:
+            # La liste des zones inondables a les adresses en texte : cherche par numéro civique.
             listed = await self._fetch_json(
                 timer,
                 FLOOD_URL,
                 {
-                    "where": f"Adresse LIKE '%{assessment.civic} %'",
+                    "where": f"Adresse LIKE '%{int(civic)} %'",
                     "outFields": "Adresse,CategorieRisque",
                     "returnGeometry": "false",
                 },
             )
             try:
-                flood = parse_flood_zone(listed, assessment.civic, assessment.street)
+                flood = parse_flood_zone(listed, civic, street)
             except ValueError as err:
                 raise timer.bad_answer(err) from err
-        found = Property(assessment, found_district, snow, flood)
-        nothing = assessment is None and found_district is None and snow is None
-        return found, timer.reading(RESULT_NO_NOTICE if nothing else RESULT_OK)
+        if flood.in_zone or not nearby:
+            return flood
+        around = await self._fetch_json(
+            timer,
+            FLOOD_URL,
+            {
+                "geometry": f"{home[1]},{home[0]}",
+                "geometryType": "esriGeometryPoint",
+                "inSR": "4326",
+                "spatialRel": "esriSpatialRelIntersects",
+                "distance": str(FLOOD_RADIUS),
+                "units": "esriSRUnit_Meter",
+                "outFields": "Adresse,CategorieRisque",
+                "returnGeometry": "true",
+                "outSR": "4326",
+            },
+        )
+        try:
+            return parse_flood_nearby(around, home, FLOOD_RADIUS) or flood
+        except ValueError as err:
+            raise timer.bad_answer(err) from err
 
     async def async_read_council(self) -> tuple[Council, Reading]:
         """Lit la dernière vidéo d'une séance du conseil et les ordres du jour."""

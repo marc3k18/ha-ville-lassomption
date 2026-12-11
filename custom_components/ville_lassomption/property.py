@@ -95,7 +95,7 @@ class AssessmentSensor(PropertyEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | None:
-        """La valeur totale (terrain et bâtiment)."""
+        """La valeur totale (terrain et bâtiment), inconnue si la maison n'a pas sa fiche publique."""
         assessment = self.found.assessment if self.found else None
         return assessment.total if assessment else None
 
@@ -104,6 +104,8 @@ class AssessmentSensor(PropertyEntity, SensorEntity):
         """Le détail, le rôle précédent et la variation."""
         assessment = self.found.assessment if self.found else None
         return {
+            "fiche_publique": assessment.published if assessment else None,
+            "numero_civique": assessment.civic if assessment else None,
             "adresse": assessment.address if assessment else None,
             "terrain": assessment.land if assessment else None,
             "batiment": assessment.building if assessment else None,
@@ -122,12 +124,12 @@ class FloodZoneBinarySensor(PropertyEntity, BinarySensorEntity):
 
     @property
     def available(self) -> bool:
-        """Disponible quand l'adresse de la maison a été trouvée au rôle."""
+        """Disponible quand la liste a été lue."""
         return super().available and self.found is not None and self.found.flood is not None
 
     @property
     def is_on(self) -> bool | None:
-        """Vrai si l'adresse est sur la liste."""
+        """Vrai si l'adresse est sur la liste, ou un point de la liste à 30 m au plus."""
         flood = self.found.flood if self.found else None
         return flood.in_zone if flood else None
 
@@ -138,6 +140,8 @@ class FloodZoneBinarySensor(PropertyEntity, BinarySensorEntity):
         return {
             "risque": flood.risk if flood else None,
             "adresse": flood.address if flood else None,
+            "correspondance": flood.match if flood else None,
+            "distance_m": round(flood.distance_m) if flood and flood.distance_m is not None else None,
             "carte": FLOOD_MAP_URL,
         }
 
