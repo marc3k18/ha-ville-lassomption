@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ville_lassomption.api import Reading, VilleLAssomptionError
 from custom_components.ville_lassomption.const import (
+    CONF_MY_CIVIC,
     CONF_RINKS,
     CONF_SECTOR,
     DOMAIN,
@@ -247,7 +248,11 @@ async def test_rinks(
     hass: HomeAssistant, mock_sources: SimpleNamespace, freezer: FrozenDateTimeFactory
 ) -> None:
     entry = MockConfigEntry(
-        domain=DOMAIN, title=NAME, data={}, unique_id=DOMAIN, options={CONF_SECTOR: "est", CONF_RINKS: True}
+        domain=DOMAIN,
+        title=NAME,
+        data={},
+        unique_id=DOMAIN,
+        options={CONF_SECTOR: "est", CONF_RINKS: True, CONF_MY_CIVIC: 63},
     )
     await setup(hass, entry)
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_NO_SECTOR) is None
@@ -299,7 +304,12 @@ async def test_rinks(
     assert diag["calendar"] == {"first_month": "2026-11-01", "last_month": "2027-12-01", "events": 11}
     assert len(diag["alerts"]) == 4
     assert diag["news"]["title"] == "Offre d'emploi"
-    assert diag["options"] == {CONF_SECTOR: "est", CONF_RINKS: True}
+    # Rien qui permette de retrouver la maison : numéro civique et distance des alertes masqués.
+    assert diag["options"] == {CONF_SECTOR: "est", CONF_RINKS: True, CONF_MY_CIVIC: "**REDACTED**"}
+    for alert in diag["alerts"]:
+        assert alert["distance_m"] == "**REDACTED**"
+        assert alert["in_zone"] == "**REDACTED**"
+        assert alert["title"]
 
 
 @pytest.mark.freeze_time(TONIGHT)

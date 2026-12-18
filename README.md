@@ -351,7 +351,10 @@ HTTP, etc.) viennent avec le groupe Stationnement de nuit.
 | `button` Lire maintenant | Relit toutes les sources sans attendre. |
 
 Les diagnostics téléchargeables (page de l'intégration, menu, **Télécharger les diagnostics**)
-contiennent aussi la réponse brute du site et le détail de chaque source.
+contiennent aussi la réponse brute du site et le détail de chaque source. Ce qui permettrait de
+retrouver la maison est masqué : le numéro civique choisi dans les options, et la distance de chaque
+alerte Info-Travaux (avec le fait d'être dans sa zone ou non). Le fichier peut donc être joint à un
+billet public.
 
 ## Mise à jour des données
 
