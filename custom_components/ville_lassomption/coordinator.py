@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import CalendarData, Reading, VilleLAssomptionClient, VilleLAssomptionError
+from .cache import ResponseCache
 from .city import (
     KIND_SCHOOL_TAX_PAYMENT,
     KIND_TAX_PAYMENT,
@@ -60,6 +61,8 @@ from .const import (
     PUBLIC_NOTICES_INTERVAL,
     RESULT_BAD_ANSWER,
     RESULT_CACHE,
+    RESULT_NO_NOTICE,
+    RESULT_OK,
     RINKS_INTERVAL,
     SCHOOL_TAX_INTERVAL,
     SOURCE_ALERTS,
@@ -83,6 +86,10 @@ from .const import (
 from .parser import Notice, ParkingState, parking_state
 
 _LOGGER = logging.getLogger(__name__)
+
+# Notes gardées avec la copie locale.
+NOTE_ALERTS = "alertes_vues"
+NOTE_NOTICE = "avis_apparu"
 
 type VilleLAssomptionConfigEntry = ConfigEntry[VilleLAssomptionData]
 
@@ -207,11 +214,31 @@ class VilleLAssomptionCoordinator(SourceCoordinator[Notice | None]):
     ) -> None:
         """Prépare le coordinateur."""
         super().__init__(hass, entry, client, SOURCE_PARKING, UPDATE_INTERVAL)
+        noted = client.cache.recall(NOTE_NOTICE) if client.cache is not None else None
+        # Texte de l'avis affiché et heure (UTC) où il est apparu.
+        self._first_seen: tuple[str, str] | None = (noted[0], noted[1]) if noted else None
 
     async def _async_fetch(self) -> tuple[Notice | None, Reading]:
         """Va chercher l'avis."""
         reading = await self.client.async_read()
+        self._note_first_seen(reading)
         return reading.notice, reading
+
+    def _note_first_seen(self, reading: Reading) -> None:
+        """Note quand l'avis affiché est apparu, même après un redémarrage."""
+        if reading.notice is None:
+            if reading.result in {RESULT_OK, RESULT_NO_NOTICE}:
+                self._first_seen = None
+        elif self._first_seen is None or self._first_seen[0] != reading.notice.normalized:
+            self._first_seen = (reading.notice.normalized, dt_util.utcnow().isoformat())
+        if self.client.cache is not None:
+            self.client.cache.remember(NOTE_NOTICE, list(self._first_seen) if self._first_seen else None)
+
+    @property
+    def notice_first_seen(self) -> datetime | None:
+        """Heure locale où l'avis affiché est apparu."""
+        seen = dt_util.parse_datetime(self._first_seen[1]) if self._first_seen else None
+        return dt_util.as_local(seen) if seen else None
 
     def _after_reading(self, reading: Reading) -> None:
         """Avis de réparation tant que la Ville répond dans un format inconnu."""
@@ -230,7 +257,7 @@ class VilleLAssomptionCoordinator(SourceCoordinator[Notice | None]):
     @property
     def parking(self) -> ParkingState:
         """Décision de stationnement pour la nuit en cours."""
-        return parking_state(self.data, dt_util.now())
+        return parking_state(self.data, dt_util.now(), self.notice_first_seen)
 
 
 class CalendarCoordinator(SourceCoordinator[CalendarData]):
@@ -331,19 +358,23 @@ class AlertsCoordinator(SourceCoordinator[list[Alert]]):
         super().__init__(hass, entry, client, SOURCE_ALERTS, ALERTS_INTERVAL)
         self.radius = float(entry.options.get(CONF_RADIUS, DEFAULT_RADIUS))
         self.new_alerts: list[Alert] = []
-        self._seen: set[str] | None = None
+        # Les alertes déjà vues, gardées d'un démarrage à l'autre. None à la toute première lecture.
+        noted = client.cache.recall(NOTE_ALERTS) if client.cache is not None else None
+        self._seen: set[str] | None = set(noted) if noted is not None else None
 
     async def _async_fetch(self) -> tuple[list[Alert], Reading]:
         """Va chercher les alertes."""
         home = (self.hass.config.latitude, self.hass.config.longitude)
         alerts, reading = await self.client.async_read_alerts(home, dt_util.get_default_time_zone())
         now = dt_util.utcnow()
-        # À la première lecture, tout est déjà connu : seules les suivantes signalent du neuf.
+        # À la toute première lecture, tout est déjà connu : seules les suivantes signalent du neuf.
         if self._seen is None:
             self.new_alerts = []
         else:
             self.new_alerts = [a for a in alerts if a.uid not in self._seen and a.is_active(now)]
         self._seen = {alert.uid for alert in alerts}
+        if self.client.cache is not None:
+            self.client.cache.remember(NOTE_ALERTS, sorted(self._seen))
         return alerts, reading
 
     def active(self) -> list[Alert]:
@@ -642,6 +673,8 @@ class VilleLAssomptionData:
     council: CouncilCoordinator | None = None
     # Une règle par système d'arrosage (boyau, gicleurs).
     watering: dict[str, WateringRule] | None = None
+    # La copie locale, écrite sur le disque avant un rechargement.
+    cache: ResponseCache | None = None
     # L'appareil technique, parent des appareils des groupes.
     main_device_id: str | None = None
     # Groupes activés (options), clés des entités et des appareils créés, pour retirer ceux des groupes

@@ -35,6 +35,10 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install -r requirements-dev.txt
+      # Home Assistant fixe la version de ses bibliothèques : une version plus récente casse les tests.
+      - run: |
+          constraints=$(python -c "from importlib.util import find_spec; print(find_spec('homeassistant').submodule_search_locations[0])")/package_constraints.txt
+          pip install -r requirements-dev.txt -c "$constraints"
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest --cov=custom_components/ville_lassomption --cov-report=term-missing --cov-fail-under=95

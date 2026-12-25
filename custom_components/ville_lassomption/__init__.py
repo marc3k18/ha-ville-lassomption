@@ -160,7 +160,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
     parking = None
     if CONF_PARKING in groups:
         parking = VilleLAssomptionCoordinator(hass, entry, client)
-        await parking.async_config_entry_first_refresh()
+        # Une lecture ratée ne bloque rien : le stationnement est non disponible, le reste fonctionne.
+        await parking.async_refresh()
     else:
         ir.async_delete_issue(hass, DOMAIN, ISSUE_BAD_ANSWER)
 
@@ -191,6 +192,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
         my_property=PropertyCoordinator(hass, entry, client) if CONF_PROPERTY in groups else None,
         council=CouncilCoordinator(hass, entry, client) if CONF_CITY_CALENDARS in groups else None,
         groups=groups,
+        cache=cache,
     )
     if CONF_WATERING in groups:
         parity = entry.options.get(CONF_CIVIC_PARITY, PARITY_EVEN)
@@ -244,7 +246,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEn
 
 async def async_unload_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> bool:
     """Retire une entrée de configuration."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded and entry.runtime_data.cache is not None:
+        await entry.runtime_data.cache.async_save()
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: VilleLAssomptionConfigEntry) -> None:

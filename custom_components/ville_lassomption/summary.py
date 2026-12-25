@@ -26,6 +26,7 @@ from .city import (
 )
 from .const import CONF_DOG_LICENCE, CONF_SEASONAL, CONF_WATER_METER, SYSTEM_HOSE, SYSTEM_SPRINKLER
 from .coordinator import VilleLAssomptionData, french_time
+from .parser import SOURCE_DEFAULT
 
 GREETING = "Bonjour! Voici les nouvelles municipales pour aujourd'hui :"
 COLLECTION_NAMES = {
@@ -65,7 +66,11 @@ def _when(day: date, today: date) -> str:
 def _parking(data: VilleLAssomptionData) -> list[str]:
     if data.parking is None or not data.parking.last_update_success:
         return []
-    word = "permis" if data.parking.parking.allowed else "interdit"
+    state = data.parking.parking
+    if state.source == SOURCE_DEFAULT:
+        # Aucun avis pour cette nuit : la Ville peut encore lever l'interdiction, dès 16 h 30.
+        return ["Stationnement de nuit interdit dans les rues cette nuit, sauf avis contraire de la Ville."]
+    word = "permis" if state.allowed else "interdit"
     return [f"Stationnement de nuit {word} dans les rues cette nuit."]
 
 

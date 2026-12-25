@@ -20,6 +20,7 @@ from .const import (
     DEVICE_PARKING,
     DEVICE_SEASONAL,
     INFO_TRAVAUX_URL,
+    RESULT_CACHE,
 )
 from .coordinator import (
     AlertsCoordinator,
@@ -102,8 +103,9 @@ class SiteReachableBinarySensor(
 
     @property
     def is_on(self) -> bool:
-        """Vrai si la dernière lecture a réussi."""
-        return self.coordinator.last_update_success
+        """Vrai si le site a répondu à la dernière lecture. La copie locale ne compte pas."""
+        reading = self.coordinator.last_reading
+        return self.coordinator.last_update_success and reading is not None and reading.result != RESULT_CACHE
 
 
 class CollectionDayBinarySensor(KeptDataEntity[CalendarCoordinator], BinarySensorEntity):

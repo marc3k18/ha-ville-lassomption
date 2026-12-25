@@ -4,10 +4,13 @@ from datetime import date
 from zoneinfo import ZoneInfo
 
 import aiohttp
+from aiohttp import RequestInfo
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from multidict import CIMultiDict, CIMultiDictProxy
 import pytest
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from yarl import URL
 
 from custom_components.ville_lassomption.api import VilleLAssomptionClient, VilleLAssomptionError
 from custom_components.ville_lassomption.const import (
@@ -485,3 +488,32 @@ async def test_read_council(hass: HomeAssistant, aioclient_mock: AiohttpClientMo
     with pytest.raises(VilleLAssomptionError) as err:
         await client(hass).async_read_council()
     assert err.value.reading.result == RESULT_BAD_ANSWER
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (
+            aiohttp.TooManyRedirects(
+                RequestInfo(
+                    URL("https://exemple.ca/q?geometry=-73.1,45.1"), "GET", CIMultiDictProxy(CIMultiDict())
+                ),
+                (),
+            ),
+            "TooManyRedirects",
+        ),
+        (aiohttp.InvalidURL("/q?geometry=-73.1,45.1"), "InvalidURL"),
+        (
+            aiohttp.ClientError("échec https://exemple.ca/q?geometry=-73.1,45.1 fin"),
+            "échec (adresse masquée) fin",
+        ),
+        (aiohttp.ClientError(), "ClientError"),
+    ],
+)
+async def test_error_never_shows_position(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, error: Exception, message: str
+) -> None:
+    aioclient_mock.get(SECTORS_URL.format(layer=SECTOR_LAYERS["est"]), exc=error)
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client(hass).async_find_sector(45.1, -73.1)
+    assert err.value.reading.error == message
