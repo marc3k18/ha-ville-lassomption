@@ -50,9 +50,13 @@ L'intégration lit l'avis de la page d'accueil aux 15 minutes, puis décide pour
 | Situation | État | Source |
 | --- | --- | --- |
 | Avis de la Ville pour cette nuit | Permis ou Interdit, selon l'avis | Avis de la Ville |
-| Avis sans date reconnue | Selon l'avis | Avis de la Ville (sans date) |
+| Avis sans date reconnue, la nuit où il apparaît | Selon l'avis | Avis de la Ville (sans date) |
 | Aucun avis, ou avis d'une autre nuit (avant 16 h 30) | Interdit | Règle d'hiver |
 | Du 1er avril au 14 novembre | Permis | Hors saison |
+
+Un avis peut nommer plusieurs nuits : « du 24 au 27 décembre » vaut pour les trois nuits, jusqu'au 27 à
+6 h. Un avis sans date reconnue vaut seulement pour la nuit où il est apparu; ensuite, la règle d'hiver
+revient. « Non permis » et « n'est pas permis » veulent dire interdit.
 
 Une nuit porte la date du soir où elle commence : à 3 h le 7 décembre, c'est encore la nuit du 6
 au 7.
@@ -315,6 +319,9 @@ scolaire dans les 7 jours, vente-débarras, collecte des sapins ou distribution 
 demain, arrosage, écoparc, plage, licence pour chien et compteur d'eau. Il est refait à minuit, à 6 h et à chaque
 nouvelle lecture.
 
+Tant que la Ville n'a pas publié d'avis pour la nuit (le matin, par exemple), la phrase dit
+« interdit dans les rues cette nuit, sauf avis contraire de la Ville ».
+
 - État : le nombre de sujets (ex. « 4 sujets aujourd'hui »).
 - Attribut **texte** : le résumé complet, prêt pour une notification. Attribut **lignes** : chaque phrase.
 
@@ -338,7 +345,7 @@ HTTP, etc.) viennent avec le groupe Stationnement de nuit.
 
 | Entité | Description |
 | --- | --- |
-| `binary_sensor` Site de la Ville joignable | Allumé quand la dernière lecture de l'avis a réussi. |
+| `binary_sensor` Site de la Ville joignable | Allumé quand le site a répondu à la dernière lecture de l'avis. Éteint quand la copie locale sert. |
 | `sensor` Dernière lecture | Heure de la dernière tentative de lecture de l'avis. |
 | `sensor` Dernière lecture réussie | Heure de la dernière lecture réussie de l'avis. |
 | `sensor` Prochaine lecture | Heure prévue de la prochaine lecture de l'avis. |
@@ -376,7 +383,7 @@ billet public.
 | Ma propriété | Une fois par semaine. |
 
 À minuit et à 6 h, l'état du stationnement est recalculé à la seconde près. Si une source ne répond
-pas, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
+pas, même au démarrage, les autres continuent; le calendrier et la dernière nouvelle gardent les dernières données lues.
 
 ### Sans Internet
 
@@ -388,8 +395,21 @@ elle démarre donc même sans Internet, avec les dernières collectes, calendrie
 - Après 2 jours sur la copie, une alerte apparaît dans **Paramètres > Réparations**.
 - Un avis de stationnement de plus de 12 heures n'est pas repris : sans avis frais, c'est la règle
   d'hiver (interdit de minuit à 6 h).
+- Une page illisible (site en maintenance, par exemple) ne remplace pas la bonne copie.
+- Les alertes déjà vues sont gardées aussi : une alerte apparue pendant un redémarrage est signalée.
 - La toute première installation a besoin d'Internet. La copie est effacée quand l'intégration est
   supprimée.
+
+### Position de la maison
+
+Les cartes de la Ville sont hébergées par ArcGIS (Esri). La position de la maison réglée dans Home
+Assistant leur est envoyée dans deux cas seulement :
+
+- pour trouver le **secteur de collecte**, s'il n'est pas choisi dans les options;
+- pour le groupe **Ma propriété**, s'il est activé (une fois par semaine, avec le numéro civique).
+
+Les distances des alertes et des stationnements sont calculées dans Home Assistant, sans envoyer la
+position. Les messages d'erreur et les diagnostics ne la contiennent pas.
 
 ## Configuration
 

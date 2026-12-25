@@ -1,6 +1,6 @@
 """Tests de la décision de stationnement."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 
 import pytest
 
@@ -18,6 +18,7 @@ from custom_components.ville_lassomption.parser import (
     night_label,
     normalize,
     notice_night,
+    notice_nights,
     parking_state,
     parse_response,
 )
@@ -64,6 +65,12 @@ def test_normalize_and_clean() -> None:
         ("Stationnement", "permis et interdit", None),
         ("Stationnement", "aucun mot", None),
         ("Stationnement", "INTERDITE la nuit", None),
+        ("Stationnement", "NON PERMIS", STATUS_FORBIDDEN),
+        ("Stationnement", "NON-PERMIS", STATUS_FORBIDDEN),
+        ("Stationnement", "Le stationnement n'est pas permis cette nuit", STATUS_FORBIDDEN),
+        ("Stationnement", "Le stationnement n\u2019est pas encore permis", STATUS_FORBIDDEN),
+        ("Stationnement - PERMIS", "Non permis devant une borne", None),
+        ("Stationnement - PERMIS", "Cela ne s'applique pas aux rues signalées", STATUS_ALLOWED),
     ],
 )
 def test_parking_status(title: str, text: str, expected: str | None) -> None:
@@ -102,8 +109,48 @@ def test_notice_night_across_years() -> None:
     assert notice_night(FORBIDDEN, datetime(2027, 1, 1, 2)) == date(2026, 12, 31)
     january = Notice("Stationnement - PERMIS", "DU 1ER AU 2 JANVIER")
     assert notice_night(january, datetime(2026, 12, 31, 23)) == date(2027, 1, 1)
-    assert notice_night(Notice("Stationnement", "DU 31 AU 1 FEVRIER"), datetime(2027, 2, 1)) is None
+    february = Notice("Stationnement", "DU 31 AU 1 FEVRIER")
+    assert notice_night(february, datetime(2027, 1, 31, 20)) == date(2027, 1, 31)
+    assert notice_night(Notice("Stationnement", "DU 31 FEVRIER AU 1 MARS"), datetime(2027, 2, 1)) is None
     assert notice_night(Notice("Stationnement", "ce soir"), datetime(2027, 2, 1)) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "first", "last"),
+    [
+        ("DU 24 AU 27 DECEMBRE", date(2026, 12, 24), date(2026, 12, 26)),
+        ("du 24 décembre au 2 janvier", date(2026, 12, 24), date(2027, 1, 1)),
+        ("du 24 décembre 2026 au 2 janvier 2027", date(2026, 12, 24), date(2027, 1, 1)),
+        ("du 31 au 1er janvier", date(2026, 12, 31), date(2026, 12, 31)),
+        ("du jeudi 24 au vendredi 25 décembre", date(2026, 12, 24), date(2026, 12, 24)),
+        # La règle d'hiver nommée dans un avis ne vaut pas pour toutes les nuits.
+        ("du 15 novembre au 1er avril", date(2026, 11, 15), date(2026, 11, 15)),
+        ("du 24 décembre au 31 février", date(2026, 12, 24), date(2026, 12, 24)),
+    ],
+)
+def test_notice_nights(text: str, first: date, last: date) -> None:
+    notice = Notice("Stationnement - PERMIS", text)
+    assert notice_nights(notice, datetime(2026, 12, 25, 20)) == [(first, last)]
+    assert parking_state(notice, datetime.combine(last, time(20))).allowed
+    # L'avis vaut jusqu'à 6 h le lendemain de la dernière nuit, pas la nuit suivante.
+    morning = last + timedelta(days=1)
+    assert parking_state(notice, datetime.combine(morning, time(5))).allowed
+    assert not parking_state(notice, datetime.combine(morning, time(20))).allowed
+
+
+def test_two_ranges() -> None:
+    notice = Notice("Stationnement - PERMIS", "Du 24 au 25 décembre et du 27 au 28 décembre")
+    assert parking_state(notice, datetime(2026, 12, 27, 20)).allowed
+    assert not parking_state(notice, datetime(2026, 12, 25, 20)).allowed
+
+
+def test_notice_without_date_lasts_one_night() -> None:
+    notice = Notice("Stationnement - PERMIS", "Ce soir")
+    seen = datetime(2026, 12, 24, 16, 31)
+    assert parking_state(notice, datetime(2026, 12, 25, 5), seen).source == SOURCE_NOTICE_NO_DATE
+    later = parking_state(notice, datetime(2026, 12, 25, 20), seen)
+    assert (later.status, later.source) == (STATUS_FORBIDDEN, SOURCE_DEFAULT)
+    assert later.reason.startswith("L'avis en ligne n'a pas de date reconnue")
 
 
 @pytest.mark.parametrize(

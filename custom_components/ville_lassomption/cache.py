@@ -29,12 +29,15 @@ class ResponseCache:
         """Prépare la copie locale d'une entrée."""
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.cache")
         self._pages: dict[str, dict[str, str]] = {}
+        self._notes: dict[str, Any] = {}
 
     async def async_load(self) -> None:
         """Charge la copie gardée sur le disque. Une copie illisible est ignorée."""
         stored = await self._store.async_load()
         pages = stored.get("pages") if isinstance(stored, dict) else None
         self._pages = pages if isinstance(pages, dict) else {}
+        notes = stored.get("notes") if isinstance(stored, dict) else None
+        self._notes = notes if isinstance(notes, dict) else {}
 
     def get(self, key: str) -> tuple[str, datetime] | None:
         """La réponse gardée et son heure, ou None."""
@@ -58,10 +61,25 @@ class ResponseCache:
         }
         self._store.async_delay_save(self._data, CACHE_SAVE_DELAY)
 
+    def recall(self, name: str) -> Any:
+        """Une note gardée d'un démarrage à l'autre (alertes déjà vues, etc.), ou None."""
+        return self._notes.get(name)
+
+    def remember(self, name: str, value: Any) -> None:
+        """Garde une note. Rien n'est écrit sur le disque si elle n'a pas changé."""
+        if self._notes.get(name) != value:
+            self._notes[name] = value
+            self._store.async_delay_save(self._data, CACHE_SAVE_DELAY)
+
+    async def async_save(self) -> None:
+        """Écrit tout de suite, avant un rechargement."""
+        await self._store.async_save(self._data())
+
     def _data(self) -> dict[str, Any]:
-        return {"pages": self._pages}
+        return {"pages": self._pages, "notes": self._notes}
 
     async def async_remove(self) -> None:
         """Efface la copie (entrée supprimée)."""
         self._pages = {}
+        self._notes = {}
         await self._store.async_remove()

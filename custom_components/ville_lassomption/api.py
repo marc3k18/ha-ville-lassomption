@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass, replace
 from datetime import date, datetime, tzinfo
 import json
+import re
 import time
 from typing import Any
 
@@ -127,6 +128,16 @@ class VilleLAssomptionError(Exception):
         self.reading = reading
 
 
+def _error_text(err: Exception) -> str:
+    """Le message d'une erreur de réseau, sans adresse web : elle peut contenir la position de la maison."""
+    if isinstance(err, TimeoutError):
+        return "Délai dépassé"
+    if isinstance(err, aiohttp.ClientResponseError | aiohttp.InvalidURL):
+        # Ces erreurs contiennent toujours l'adresse demandée.
+        return type(err).__name__
+    return re.sub(r"https?://\S+", "(adresse masquée)", str(err)) or type(err).__name__
+
+
 class _Timer:
     """Durée totale des requêtes d'une lecture."""
 
@@ -136,6 +147,8 @@ class _Timer:
         # Copie locale la plus vieille utilisée, et pourquoi le site n'a pas servi.
         self.cached_at: datetime | None = None
         self.cache_reason: str | None = None
+        # Pages reçues du site, gardées en copie locale seulement si la lecture réussit au complet.
+        self.pages: dict[str, str] = {}
 
     @property
     def elapsed(self) -> int:
@@ -168,7 +181,14 @@ class VilleLAssomptionClient:
     def __init__(self, session: aiohttp.ClientSession, cache: ResponseCache | None = None) -> None:
         """Prépare le client. Avec une copie locale, une page injoignable est reprise de la copie."""
         self._session = session
-        self._cache = cache
+        self.cache = cache
+
+    def _done(self, timer: _Timer, result: str = RESULT_OK) -> Reading:
+        """Lecture réussie : ses pages remplacent la copie locale."""
+        if self.cache is not None:
+            for key, body in timer.pages.items():
+                self.cache.put(key, body)
+        return timer.reading(result)
 
     async def _fetch(
         self,
@@ -185,13 +205,12 @@ class VilleLAssomptionClient:
         try:
             body = await self._request(timer, method, url, params=params, data=data, headers=headers)
         except VilleLAssomptionError as err:
-            saved = self._cache.get(key) if self._cache is not None else None
+            saved = self.cache.get(key) if self.cache is not None else None
             if saved is None:
                 raise
             timer.used_cache(saved[1], err.reading.error)
             return saved[0]
-        if self._cache is not None:
-            self._cache.put(key, body)
+        timer.pages[key] = body
         return body
 
     async def _request(
@@ -214,8 +233,7 @@ class VilleLAssomptionClient:
                     )
                 return await response.text(encoding="utf-8")
         except (TimeoutError, aiohttp.ClientError) as err:
-            message = "Délai dépassé" if isinstance(err, TimeoutError) else str(err) or type(err).__name__
-            raise VilleLAssomptionError(timer.reading(RESULT_UNREACHABLE, message)) from err
+            raise VilleLAssomptionError(timer.reading(RESULT_UNREACHABLE, _error_text(err))) from err
 
     async def _fetch_json(self, timer: _Timer, url: str, params: dict[str, str]) -> Any:
         """Une requête ArcGIS (JSON)."""
@@ -246,7 +264,7 @@ class VilleLAssomptionClient:
                 notice = None
             return replace(timer.reading(RESULT_CACHE, raw=raw), notice=notice)
         result = RESULT_OK if notice is not None else RESULT_NO_NOTICE
-        return Reading(result, notice, timer.status, timer.elapsed, None, raw)
+        return replace(self._done(timer, result), notice=notice, raw=raw)
 
     async def async_get_notice(self) -> Notice | None:
         """Retourne l'avis de la page d'accueil, ou None s'il n'y en a pas."""
@@ -271,7 +289,7 @@ class VilleLAssomptionClient:
             events.extend(found)
             last = month
         events.sort(key=lambda event: event.day)
-        return CalendarData(tuple(events), first, last), timer.reading(RESULT_OK)
+        return CalendarData(tuple(events), first, last), self._done(timer)
 
     async def async_read_categories(
         self, today: date, keys: tuple[str, ...]
@@ -300,7 +318,7 @@ class VilleLAssomptionClient:
                 except ValueError as err:
                     raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
             found[key] = tuple(sorted(events, key=lambda event: event.day))
-        return found, timer.reading(RESULT_OK)
+        return found, self._done(timer)
 
     async def async_read_ecoparc(self) -> tuple[EcoparcHours, Reading]:
         """Lit les heures de l'écoparc sur le site de la MRC."""
@@ -310,7 +328,7 @@ class VilleLAssomptionClient:
             hours = parse_ecoparc(body)
         except ValueError as err:
             raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
-        return hours, timer.reading(RESULT_OK)
+        return hours, self._done(timer)
 
     async def async_read_news(self) -> tuple[NewsItem, Reading]:
         """Lit la dernière nouvelle."""
@@ -320,7 +338,7 @@ class VilleLAssomptionClient:
             item = parse_news(body, BASE_URL)
         except ValueError as err:
             raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
-        return item, timer.reading(RESULT_OK)
+        return item, self._done(timer)
 
     async def async_read_beach(self) -> tuple[Beach, Reading]:
         """Lit l'état de la plage du parc Léo-Jacques. Hors saison, rien n'est écrit : pas une erreur."""
@@ -330,7 +348,7 @@ class VilleLAssomptionClient:
             beach = parse_beach(data)
         except ValueError as err:
             raise timer.bad_answer(err, json.dumps(data)[:RAW_MAX_LENGTH]) from err
-        return beach, timer.reading(RESULT_OK if beach.published else RESULT_NO_NOTICE)
+        return beach, self._done(timer, RESULT_OK if beach.published else RESULT_NO_NOTICE)
 
     async def async_read_taxes(self) -> tuple[list[CityEvent], Reading]:
         """Lit les échéances des taxes municipales."""
@@ -340,7 +358,7 @@ class VilleLAssomptionClient:
             events = parse_taxes(body, TAXES_URL)
         except ValueError as err:
             raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
-        return events, timer.reading(RESULT_OK)
+        return events, self._done(timer)
 
     async def async_read_school_taxes(self) -> tuple[list[CityEvent], Reading]:
         """Lit les échéances de la taxe scolaire (Centre de services scolaire des Affluents)."""
@@ -350,7 +368,7 @@ class VilleLAssomptionClient:
             events = parse_school_taxes(body, SCHOOL_TAX_URL)
         except ValueError as err:
             raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
-        return events, timer.reading(RESULT_OK)
+        return events, self._done(timer)
 
     async def async_read_public_notices(self) -> tuple[list[PublicNotice], Reading]:
         """Lit la liste des avis publics."""
@@ -360,7 +378,7 @@ class VilleLAssomptionClient:
             notices = parse_public_notices(body)
         except ValueError as err:
             raise timer.bad_answer(err, body[:RAW_MAX_LENGTH]) from err
-        return notices, timer.reading(RESULT_OK)
+        return notices, self._done(timer)
 
     async def async_read_alerts(
         self, home: tuple[float, float] | None, tz: tzinfo
@@ -386,7 +404,7 @@ class VilleLAssomptionClient:
             alerts = parse_alerts(points, zones, home, tz)
         except ValueError as err:
             raise timer.bad_answer(err) from err
-        return alerts, timer.reading(RESULT_OK)
+        return alerts, self._done(timer)
 
     async def async_read_rinks(self) -> tuple[list[Rink], Reading]:
         """Lit l'état des patinoires extérieures."""
@@ -406,7 +424,7 @@ class VilleLAssomptionClient:
             rinks = parse_rinks(layers) + parse_pond_rink(pond)
         except ValueError as err:
             raise timer.bad_answer(err) from err
-        return rinks, timer.reading(RESULT_OK)
+        return rinks, self._done(timer)
 
     async def async_read_winter_lots(
         self, home: tuple[float, float] | None
@@ -427,7 +445,7 @@ class VilleLAssomptionClient:
             lots = parse_winter_lots(data, home)
         except ValueError as err:
             raise timer.bad_answer(err) from err
-        return lots, timer.reading(RESULT_OK)
+        return lots, self._done(timer)
 
     async def async_read_property(
         self, latitude: float, longitude: float, my_civic: int | None = None
@@ -474,7 +492,7 @@ class VilleLAssomptionClient:
         flood = await self._flood_zone(timer, (latitude, longitude), civic, street, nearby=my_civic is None)
         found = Property(assessment, found_district, snow, flood)
         nothing = lot is None and found_district is None and snow is None
-        return found, timer.reading(RESULT_NO_NOTICE if nothing else RESULT_OK)
+        return found, self._done(timer, RESULT_NO_NOTICE if nothing else RESULT_OK)
 
     async def _house_assessment(
         self, timer: _Timer, lot: Assessment | None, my_civic: int | None
@@ -566,7 +584,7 @@ class VilleLAssomptionClient:
         except ValueError as err:
             raise timer.bad_answer(err, page[:RAW_MAX_LENGTH]) from err
         council = Council(videos[0] if videos else None, tuple(agendas))
-        return council, timer.reading(RESULT_OK)
+        return council, self._done(timer)
 
     async def async_find_sector(self, latitude: float, longitude: float) -> str | None:
         """Secteur de collecte (est ou ouest) où se trouve ce point, ou None."""
@@ -585,8 +603,11 @@ class VilleLAssomptionClient:
                 },
             )
             try:
-                if sector_found(data):
-                    return sector
+                found = sector_found(data)
             except ValueError as err:
                 raise timer.bad_answer(err) from err
+            if found:
+                self._done(timer)
+                return sector
+        self._done(timer)
         return None

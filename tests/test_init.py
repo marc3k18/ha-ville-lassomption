@@ -17,9 +17,11 @@ from custom_components.ville_lassomption.const import (
     ISSUE_BAD_ANSWER,
     RESULT_BAD_ANSWER,
     RESULT_NO_NOTICE,
+    RESULT_OK,
     RESULT_UNREACHABLE,
 )
 from custom_components.ville_lassomption.diagnostics import async_get_config_entry_diagnostics
+from custom_components.ville_lassomption.parser import Notice
 
 from .conftest import ALLOWED_READING
 
@@ -226,9 +228,41 @@ async def test_no_notice(hass: HomeAssistant, mock_entry: MockConfigEntry, mock_
     assert diag["parking"]["notice_night"] is None
 
 
-async def test_setup_retry(hass: HomeAssistant, mock_entry: MockConfigEntry, mock_read: AsyncMock) -> None:
+async def test_unreadable_notice_blocks_nothing(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, mock_read: AsyncMock
+) -> None:
     mock_read.side_effect = DOWN
-    mock_entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(mock_entry.entry_id)
+    await setup(hass, mock_entry)
+    assert mock_entry.state is ConfigEntryState.LOADED
+    parking = entity_id(hass, mock_entry, "binary_sensor", "stationnement_nuit_permis")
+    assert hass.states.get(parking).state == STATE_UNAVAILABLE
+    assert hass.states.get(entity_id(hass, mock_entry, "binary_sensor", "site_joignable")).state == STATE_OFF
+    assert mock_entry.runtime_data.calendar.data is not None
+
+    # Le stationnement revient à la lecture suivante, sans rechargement.
+    mock_read.side_effect = None
+    await mock_entry.runtime_data.parking.async_refresh()
     await hass.async_block_till_done()
-    assert mock_entry.state is ConfigEntryState.SETUP_RETRY
+    assert hass.states.get(parking).state != STATE_UNAVAILABLE
+
+
+async def test_undated_notice_after_restart(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, mock_read: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to("2026-12-06 20:00:00-05:00")
+    mock_read.return_value = Reading(RESULT_OK, Notice("Stationnement - PERMIS", "Ce soir"), 200, 5)
+    await setup(hass, mock_entry)
+    assert mock_entry.runtime_data.parking.parking.allowed
+
+    freezer.move_to("2026-12-07 20:00:00-05:00")
+    assert await hass.config_entries.async_reload(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    assert not mock_entry.runtime_data.parking.parking.allowed
+
+    # L'avis est retiré, puis republié : il vaut de nouveau.
+    undated = mock_read.return_value
+    mock_read.return_value = Reading(RESULT_NO_NOTICE, None, 200, 5)
+    await mock_entry.runtime_data.parking.async_refresh()
+    mock_read.return_value = undated
+    await mock_entry.runtime_data.parking.async_refresh()
+    assert mock_entry.runtime_data.parking.parking.allowed

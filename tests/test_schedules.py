@@ -22,6 +22,7 @@ from custom_components.ville_lassomption.const import (
     CONF_WATERING,
     DOMAIN,
 )
+from custom_components.ville_lassomption.summary import daily_summary
 
 from .conftest import OK
 from .test_groups import ALL_OFF, events, keys, make_entry, state
@@ -234,6 +235,13 @@ async def test_summary(
     summary = state(hass, entry, "sensor", "resume_du_jour")
     lines = summary.attributes["lignes"]
     assert lines[0] == "Stationnement de nuit permis dans les rues cette nuit."
+    # Le lendemain matin, l'avis du soir n'est pas encore publié.
+    freezer.move_to("2026-12-07 07:00:00-05:00")
+    morning = daily_summary(entry.runtime_data)
+    assert morning[0] == (
+        "Stationnement de nuit interdit dans les rues cette nuit, sauf avis contraire de la Ville."
+    )
+    freezer.move_to(TONIGHT)
     assert summary.attributes["texte"].startswith("Bonjour! Voici les nouvelles municipales")
     assert summary.state == f"{len(lines)} sujets aujourd'hui"
     assert any(line.startswith("Alerte près de chez vous") for line in lines)

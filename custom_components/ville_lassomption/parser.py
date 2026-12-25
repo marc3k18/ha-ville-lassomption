@@ -56,9 +56,15 @@ MONTH_NAMES = (
     "décembre",
 )
 _MONTH_RE = "|".join(MONTHS)
+_WEEKDAY_RE = r"(?:(?:LUNDI|MARDI|MERCREDI|JEUDI|VENDREDI|SAMEDI|DIMANCHE)\s+)?"
 _NIGHT_RE = re.compile(
-    rf"\bDU\s+(\d{{1,2}})(?:ER)?\s*({_MONTH_RE})?\s+AU\s+(\d{{1,2}})(?:ER)?\s*({_MONTH_RE})\b"
+    rf"\bDU\s+{_WEEKDAY_RE}(\d{{1,2}})(?:ER)?(?:\s*({_MONTH_RE})(?:\s+\d{{4}})?)?"
+    rf"\s+AU\s+{_WEEKDAY_RE}(\d{{1,2}})(?:ER)?\s*({_MONTH_RE})\b"
 )
+# « non permis », « n'est pas permis », « n'est pas encore permis ».
+_NOT_ALLOWED_RE = re.compile(r"\b(?:NON|PAS|PLUS|AUCUNEMENT)[\s-]+(?:\w+\s+){0,2}?PERMIS\b")
+# Une plage plus longue rappelle la règle d'hiver (du 15 novembre au 1er avril), pas des nuits précises.
+MAX_NOTICE_NIGHTS = 21
 
 
 @dataclass(frozen=True)
@@ -83,9 +89,9 @@ class Notice:
     @property
     def parking_status(self) -> str | None:
         """Retourne permis, interdit, ou None si l'avis ne dit ni l'un ni l'autre."""
-        words = self.normalized
+        words, negations = _NOT_ALLOWED_RE.subn(" ", self.normalized)
         allowed = re.search(r"\bPERMIS\b", words) is not None
-        forbidden = re.search(r"\bINTERDIT\b", words) is not None
+        forbidden = negations > 0 or re.search(r"\bINTERDIT\b", words) is not None
         if allowed == forbidden:
             return None
         return STATUS_ALLOWED if allowed else STATUS_FORBIDDEN
@@ -119,6 +125,11 @@ class ParkingState:
         if self.notice_night is not None:
             return (
                 f"L'avis en ligne vise la nuit {night_label(self.notice_night)}. "
+                f"Aucun avis encore pour la nuit {night} : règle d'hiver, interdit de minuit à 6 h."
+            )
+        if self.notice is not None:
+            return (
+                "L'avis en ligne n'a pas de date reconnue et vaut seulement pour la nuit où il est apparu. "
                 f"Aucun avis encore pour la nuit {night} : règle d'hiver, interdit de minuit à 6 h."
             )
         return f"Aucun avis de la Ville pour la nuit {night} : règle d'hiver, interdit de minuit à 6 h."
@@ -183,26 +194,60 @@ def in_season(night: date) -> bool:
     return key >= SEASON_START or key <= SEASON_END
 
 
+def _nearest_date(month: int, day: int, now: datetime) -> date | None:
+    """Ce jour et ce mois, dans l'année la plus proche de maintenant."""
+    found: list[date] = []
+    for year in (now.year - 1, now.year, now.year + 1):
+        try:
+            found.append(date(year, month, day))
+        except ValueError:
+            continue
+    return min(found, key=lambda day: abs(day - now.date()), default=None)
+
+
+def notice_nights(notice: Notice, now: datetime) -> list[tuple[date, date]]:
+    """Première et dernière nuit de chaque plage nommée dans l'avis.
+
+    « Du 6 au 7 décembre » est une seule nuit; « du 24 au 27 décembre » en fait trois.
+    """
+    ranges: list[tuple[date, date]] = []
+    for start_day, start_month, end_day, end_month in _NIGHT_RE.findall(notice.normalized):
+        last_month = MONTHS[end_month]
+        if start_month:
+            month = MONTHS[start_month]
+        elif int(start_day) > int(end_day):
+            # « Du 31 au 1er janvier » commence le mois d'avant.
+            month = (last_month - 2) % 12 + 1
+        else:
+            month = last_month
+        first = _nearest_date(month, int(start_day), now)
+        if first is None:
+            continue
+        try:
+            end = date(first.year + (last_month < month), last_month, int(end_day))
+        except ValueError:
+            end = first
+        nights = (end - first).days
+        if not 1 <= nights <= MAX_NOTICE_NIGHTS:
+            nights = 1
+        ranges.append((first, first + timedelta(days=nights - 1)))
+    return ranges
+
+
 def notice_night(notice: Notice, now: datetime) -> date | None:
-    """Premier jour de la nuit nommée dans l'avis (ex. du 6 au 7 décembre)."""
-    match = _NIGHT_RE.search(notice.normalized)
-    if match is None:
-        return None
-    start_day, start_month, _end_day, end_month = match.groups()
-    month = MONTHS[start_month or end_month]
-    year = now.year
-    if month == 12 and now.month == 1:
-        year -= 1
-    elif month == 1 and now.month == 12:
-        year += 1
-    try:
-        return date(year, month, int(start_day))
-    except ValueError:
-        return None
+    """La nuit en cours si l'avis la vise, sinon la première nuit nommée. None sans date reconnue."""
+    ranges = notice_nights(notice, now)
+    night = current_night(now)
+    if any(first <= night <= last for first, last in ranges):
+        return night
+    return ranges[0][0] if ranges else None
 
 
-def parking_state(notice: Notice | None, now: datetime) -> ParkingState:
-    """Décide si le stationnement de nuit est permis pour la nuit en cours."""
+def parking_state(notice: Notice | None, now: datetime, first_seen: datetime | None = None) -> ParkingState:
+    """Décide si le stationnement de nuit est permis pour la nuit en cours.
+
+    `first_seen` est l'heure locale où cet avis est apparu : sans date reconnue, il vaut pour cette nuit-là.
+    """
     night = current_night(now)
     if not in_season(night):
         return ParkingState(STATUS_ALLOWED, SOURCE_OFF_SEASON, night)
@@ -211,7 +256,7 @@ def parking_state(notice: Notice | None, now: datetime) -> ParkingState:
         named = notice_night(notice, now)
         if named == night:
             return ParkingState(status, SOURCE_NOTICE, night, named, notice)
-        if named is None:
+        if named is None and (first_seen is None or current_night(first_seen) == night):
             return ParkingState(status, SOURCE_NOTICE_NO_DATE, night, None, notice)
         # Un avis pour une autre nuit (celui de la veille, avant 16 h 30) ne compte pas.
         return ParkingState(STATUS_FORBIDDEN, SOURCE_DEFAULT, night, named, notice)

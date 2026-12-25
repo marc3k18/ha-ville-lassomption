@@ -1,11 +1,13 @@
 """Copie locale : démarrer et continuer sans Internet."""
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import aiohttp
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_OFF
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -20,13 +22,14 @@ from custom_components.ville_lassomption.const import (
     ISSUE_STALE_CACHE,
     NEWS_URL,
     POPUP_URL,
+    RESULT_BAD_ANSWER,
     RESULT_CACHE,
     RESULT_OK,
     RESULT_UNREACHABLE,
 )
 from custom_components.ville_lassomption.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import ALLOWED_BODY, ALLOWED_NOTICE
+from .conftest import ALERTS, ALLOWED_BODY, ALLOWED_NOTICE, NEW, OK
 from .test_api import NEWS_PAGE
 from .test_init import entity_id, setup
 
@@ -127,6 +130,8 @@ async def test_entry_runs_on_copy(
     assert mock_entry.state is ConfigEntryState.LOADED
     result = hass.states.get(entity_id(hass, mock_entry, "sensor", "resultat_lecture"))
     assert result.state == RESULT_CACHE
+    reachable = entity_id(hass, mock_entry, "binary_sensor", "site_joignable")
+    assert hass.states.get(reachable).state == STATE_OFF
     assert (
         hass.states.get(entity_id(hass, mock_entry, "sensor", "derniere_lecture_reussie")).state == "unknown"
     )
@@ -148,3 +153,40 @@ async def test_remove_entry_deletes_copy(
     assert await hass.config_entries.async_remove(mock_entry.entry_id)
     await hass.async_block_till_done()
     assert f"{DOMAIN}.{mock_entry.entry_id}.cache" not in hass_storage
+
+
+async def test_bad_page_keeps_copy(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    client = VilleLAssomptionClient(async_get_clientsession(hass), await cache(hass))
+    aioclient_mock.get(NEWS_URL, text=NEWS_PAGE)
+    await client.async_read_news()
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(NEWS_URL, text="<html>Site en maintenance</html>")
+    with pytest.raises(VilleLAssomptionError) as err:
+        await client.async_read_news()
+    assert err.value.reading.result == RESULT_BAD_ANSWER
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(NEWS_URL, exc=aiohttp.ClientError("panne"))
+    item, reading = await client.async_read_news()
+    assert item.title == "Bonne année"
+    assert reading.result == RESULT_CACHE
+
+
+async def test_new_alert_during_restart(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, mock_read: AsyncMock, mock_sources: SimpleNamespace
+) -> None:
+    await setup(hass, mock_entry)
+    assert mock_entry.runtime_data.alerts.new_alerts == []
+
+    mock_sources.alerts.return_value = ([NEW, *ALERTS], OK)
+    assert await hass.config_entries.async_reload(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_entry.runtime_data.alerts.new_alerts == [NEW]
+    event = hass.states.get(entity_id(hass, mock_entry, "event", "nouvelle_alerte"))
+    assert event.attributes["titre"] == NEW.title
+
+    # Déjà signalée : pas une deuxième fois au rechargement suivant.
+    assert await hass.config_entries.async_reload(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_entry.runtime_data.alerts.new_alerts == []
